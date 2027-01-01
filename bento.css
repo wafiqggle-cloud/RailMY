@@ -55,7 +55,8 @@
   min-width: 0;
   height: clamp(98px, 13dvh, 130px);
   background: var(--tint);
-  color: var(--ink);
+  color: #0a2339;
+  container-type: inline-size;
   border-radius: var(--panel);
   align-items: flex-start;
   justify-content: flex-start;
@@ -86,11 +87,11 @@
 }
 .railTiles .stock {
   position: absolute;
-  width: auto;
-  max-width: 98%;
-  height: 46%;
+  width: 98%;
+  height: min(48%, calc(100% - 54px));
   right: -2px;
   bottom: 5px;
+  pointer-events: none;
 }
 .railTiles button[aria-pressed="true"] {
   outline: 2px solid var(--tone);
@@ -237,6 +238,17 @@
 @media (max-width: 360px) {
   .railTiles button > svg:first-of-type {
     display: none;
+  }
+}
+@container (max-width: 130px) {
+  .railTiles button > svg:first-of-type {
+    display: none;
+  }
+  .railTiles .stock {
+    height: 34%;
+  }
+  .railTiles small {
+    font-size: 11px;
   }
 }
 .map {
