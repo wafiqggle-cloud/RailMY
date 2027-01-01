@@ -116,12 +116,8 @@ header .appTools.attention {
   header .appTools {
     padding: 0 10px;
   }
-  header .info {
-    padding-left: 14px;
-  }
 }
 @media (min-width: 781px) and (max-width: 1020px) {
-  header .info span,
   header .appTools:not(.attention) span {
     display: none;
   }
@@ -129,9 +125,6 @@ header .appTools.attention {
 @media (max-width: 780px) {
   header {
     gap: 9px;
-  }
-  header .info {
-    padding-left: 9px;
   }
   header .appTools {
     padding: 0 10px;
@@ -150,8 +143,8 @@ header .appTools.attention {
   header .localClock {
     display: none;
   }
-  header .appTools {
-    margin-left: auto;
+  header .appTools:not(.attention) span {
+    display: none;
   }
 }
 .modes button:disabled {

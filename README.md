@@ -48,7 +48,7 @@ When an endpoint is on ECRL, the All ECRL, Express and Transit controls filter s
 
 ### Installed app and intro
 
-The production build serves a web app manifest and a root-scoped service worker over HTTPS. The Install panel offers the browser install prompt when available, platform-specific instructions otherwise, offline readiness, update activation and a replay with sound. The automatic 2.6-second SVG intro uses the RailMY V3 motion and audio. It starts muted, runs once per tab session and respects reduced motion. Launch shortcuts for the network and saved trips skip it.
+The production build serves a web app manifest and a root-scoped service worker over HTTPS. The Install panel offers the browser install prompt when available, platform-specific instructions otherwise, offline readiness, update activation and intro replay. The automatic 2.6-second SVG intro uses the silent RailMY V3 animation. It runs once per tab session and respects reduced motion. Launch shortcuts for the network and saved trips skip it.
 
 Run `npm run build` for production. The Vite build hook generates `dist/sw.js` from the complete output and worker code. Publish the whole dist folder at the origin root. The development server intentionally skips service worker registration. Keep the first online session open until the panel shows “Ready for offline use”. A waiting version can be applied with Update and reload. The worker only handles the entry page and known static assets. It stores no planner queries, live feeds or third-party tiles. Trips remain in local browser storage. Storage eviction or clearing site data can remove local content. Offline routing uses the bundled timetable snapshot with the same validity and estimation limits shown online.
 

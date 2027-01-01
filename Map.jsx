@@ -240,7 +240,7 @@ function Geo({
 }) {
   const ref = useRef(),
     map = useRef();
-  const [status, setStatus] = useState("Checking KTMB feed…");
+  const [status, setStatus] = useState("Locating KTMB trains…");
   const trip = useMemo(
     () => (journey ? journeyMap(journey, from, to) : null),
     [journey, from, to],
@@ -324,10 +324,10 @@ function Geo({
         } of points) {
           const state = freshness(at);
           if (state === "UNAVAILABLE") continue;
-          latest = Math.max(latest, at);
           const candidates = T.filter((t) => t.id === id);
           const match = candidates.length === 1 ? candidates[0] : null;
           if (match && hidden.includes(match.l)) continue;
+          latest = Math.max(latest, at);
           const stop = stopId
             ? Object.entries(S).find(([, s]) => s.ktmbId === stopId)?.[0]
             : null;
@@ -338,8 +338,8 @@ function Geo({
             stop
               ? (stopStatus === 1 ? "At · " : "Reported stop · ") + stop
               : null,
-            "Crowding · " + (occupancyLabels[occupancy] || "UNAVAILABLE"),
-            "Delay · UNAVAILABLE",
+            occupancyLabels[occupancy] || "Crowding unavailable",
+            "Delay updates unavailable",
             "Updated " +
               new Date(at).toLocaleTimeString("en-GB", {
                 timeZone: "Asia/Kuala_Lumpur",
@@ -365,20 +365,21 @@ function Geo({
         }
         setStatus(
           latest
-            ? count +
-                " LIVE · " +
-                stale +
-                " STALE · " +
+            ? "KTMB · " +
+                [count && count + " live", stale && stale + " stale"]
+                  .filter(Boolean)
+                  .join(" · ") +
+                " · " +
                 new Date(latest).toLocaleTimeString("en-GB", {
                   timeZone: "Asia/Kuala_Lumpur",
                 }) +
                 " MYT"
-            : "UNAVAILABLE · No recent KTMB positions",
+            : "No recent KTMB locations to show",
         );
       } catch {
         if (active) {
           live.clearLayers();
-          setStatus("UNAVAILABLE · KTMB feed");
+          setStatus("KTMB locations unavailable");
         }
       } finally {
         busy = false;
@@ -483,7 +484,9 @@ function Geo({
   return (
     <>
       <div ref={ref} className="geo" />
-      <div className="geoNote">{status} · Service alerts UNAVAILABLE</div>
+      <div className="geoNote" role="status">
+        {status}
+      </div>
     </>
   );
 }

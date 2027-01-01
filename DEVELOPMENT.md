@@ -2,7 +2,7 @@
 
 ## Repository audit
 
-Base: GitHub `main` at `01efc0c`. React and Vite produce a static PWA with an offline shell, bundled timetable, SVG introductory animation, Leaflet geographic mode and a Canvas network map. The router separates planned calls from geography and uses MYT. Cloudflare Pages auto-deploys the production branch. Work stays on the local `railmy-next` branch pending approval.
+Base: GitHub `main` at `01efc0c`. React and Vite produce a static PWA with an offline shell, bundled timetable, SVG introductory animation, Leaflet geographic mode and a Canvas network map. The router separates planned calls from geography and uses MYT. Cloudflare Pages auto-deploys the production branch. Work stays on `railmy-next` pending approval to release to production.
 
 The official [data.gov.my GTFS Realtime documentation](https://developer.data.gov.my/realtime-api/gtfs-realtime) lists KTMB vehicle positions. Sample responses contain coordinates, timestamps and trip IDs. Stop and occupancy fields are optional. The vehicle-position endpoint supplies no predicted arrival or official disruption feed. Scheduled directions are shown only when a trip ID has a unique exact match. RailMY does not infer delays, disruption or crowding from positions.
 
@@ -10,6 +10,7 @@ The official [data.gov.my GTFS Realtime documentation](https://developer.data.go
 
 - Nearby stations use the Geolocation API and straight-line distance, including within the cached shell. Location permission is requested on demand.
 - Geographic map shows clickable, timestamped KTMB reports. Fresh reports are LIVE, three to fifteen minutes old are STALE, and older reports are removed. Polling pauses when the tab is hidden.
+- Journey map and Active journey use the bundled terrain, with street detail when online. GPS is opt-in. A blue marker shows the device position and clears after 30 seconds without a fresh fix. Panning and Fit route release camera tracking. Follow me recentres it. Street tile requests identify the viewport to OpenFreeMap.
 - Local advanced tracking confirms the next call using manual input or optional foreground GPS. The final road/walk destination requires manual confirmation. A confirmed station offers a fresh route search without altering the active trip.
 - RailMY+ includes a device-local 14-day sandbox entitlement, monthly/yearly price cards and cancellation. No payment or auto-renewal.
 - Guest preferences, morning/evening commute presets, calendar export, foreground reminders, recorded trip expenses, budget and pass quote comparisons, CSV and browser print-to-PDF. WhatsApp offers an opt-in text snapshot without GPS.

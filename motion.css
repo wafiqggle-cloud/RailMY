@@ -97,8 +97,7 @@
   .fields .start,
   .fields .pin,
   .railTiles button > svg:first-of-type,
-  .square svg,
-  .info svg {
+  .square svg {
     transition:
       translate 210ms var(--arrive),
       scale 200ms var(--arrive),
@@ -133,8 +132,7 @@
       scale: 1.08;
     }
     .fields button:hover :is(.start, .pin),
-    .square:hover svg,
-    .info:hover svg {
+    .square:hover svg {
       scale: 1.12;
     }
     .railTiles button[aria-pressed="false"]:hover > svg:first-of-type {

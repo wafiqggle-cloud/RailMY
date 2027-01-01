@@ -3,6 +3,8 @@ import React, { useRef, useLayoutEffect, useState } from "react";
 import { RotateCcw, RotateCw, Mountain, Compass } from "lucide-react";
 import {
   landscape,
+  drawFix,
+  followFix,
   camera,
   zoomAt,
   resizeView,
@@ -150,6 +152,8 @@ export default function Peninsula(props) {
             ...hits.stationHits.map(({ x, y }) => [x - 9, y - 9, x + 9, y + 9]),
           ],
         );
+      const fix = latest.current.fix;
+      if (fix) drawFix(ctx, w, h, c, fix);
       if (animate) update(false);
     }
     function update(rebuild = true) {
@@ -205,7 +209,7 @@ export default function Peninsula(props) {
                 S[n].lines.some((l) => routeGroup.includes(l)),
               )
             : [];
-      if (names.length) c = fitView(w, h, c, names);
+      if (names.length) c = fitView(w, h, c, names, latest.current.insetMap);
       else c = { ...c, k: 1, x: 0, y: 0 };
       update();
     }
@@ -213,9 +217,15 @@ export default function Peninsula(props) {
       scale,
       rotate,
       fit,
+      follow(fix, zoomIn) {
+        stop();
+        c = followFix(w, h, c, fix, zoomIn);
+        update();
+      },
       refresh: () => update(false),
       retry: detail.retry,
       reset() {
+        latest.current.onExplore?.();
         if (latest.current.journey) return fit();
         stop();
         c = { ...initial };
@@ -264,6 +274,7 @@ export default function Peninsula(props) {
       drag = drag || Math.hypot(start[0] - x, start[1] - y) > 4;
       pointers.set(e.pointerId, [x, y]);
       if (!drag) return;
+      latest.current.onExplore?.();
       el.style.cursor = "grabbing";
       const dx = x - prev[0],
         dy = y - prev[1];
@@ -310,6 +321,7 @@ export default function Peninsula(props) {
       else if (e.key === "-") scale(1 / 1.4);
       else if (e.key === "Home") controls.current.reset();
       else if (e.key.startsWith("Arrow")) {
+        latest.current.onExplore?.();
         stop();
         c.x += e.key === "ArrowLeft" ? 48 : e.key === "ArrowRight" ? -48 : 0;
         c.y += e.key === "ArrowUp" ? 48 : e.key === "ArrowDown" ? -48 : 0;
@@ -360,7 +372,7 @@ export default function Peninsula(props) {
   }, [focus, journey, routeGroup, line]);
   useLayoutEffect(
     () => view.current?.refresh(),
-    [props.hidden, props.highlight, props.from, props.to],
+    [props.hidden, props.highlight, props.from, props.to, props.fix],
   );
   return (
     <>
@@ -368,7 +380,11 @@ export default function Peninsula(props) {
         className="canvas terrain"
         ref={canvas}
         tabIndex={0}
-        aria-label="Peninsular Malaysia rail map. Use arrow keys to pan, plus or minus to zoom, Home to reset, or Find station to select a stop."
+        aria-label={
+          props.insetMap
+            ? "Journey terrain map. Use arrow keys to pan, plus or minus to zoom, Home to fit the route."
+            : "Peninsular Malaysia rail map. Use arrow keys to pan, plus or minus to zoom, Home to reset, or Find station to select a stop."
+        }
       />
       <div className="orbit floating">
         <button

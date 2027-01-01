@@ -1,6 +1,18 @@
+import { watchJourneyGps } from "./journeyGps.js";
 import React, { useEffect, useState } from "react";
-import { LocateFixed, Navigation } from "lucide-react";
-import { S, upcoming, now } from "./engine.js";
+import {
+  LocateFixed,
+  Navigation,
+  ChevronDown,
+  Bell,
+  CalendarClock,
+  ChartColumn,
+  Settings2,
+  Info,
+  CirclePlus,
+  Star,
+} from "lucide-react";
+import { S, upcoming, now, sources } from "./engine.js";
 import {
   advance,
   beginJourney,
@@ -92,47 +104,23 @@ export function useCompanion() {
       maximumAge: 30000,
     });
   }
+  const [tripFix, setTripFix] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState("");
+  const gpsActive = tracking?.status === "active" && useGps && plus;
   useEffect(() => {
-    if (
-      tracking?.status !== "active" ||
-      !useGps ||
-      !plus ||
-      !navigator.geolocation
-    )
+    if (!gpsActive) {
+      setTripFix(null);
+      setGpsStatus("");
       return;
-    let handle;
-    const stop = () => {
-      if (handle !== undefined) navigator.geolocation.clearWatch(handle);
-      handle = undefined;
-    };
-    const refresh = () => {
-      stop();
-      if (!document.hidden)
-        handle = navigator.geolocation.watchPosition(
-          (p) => {
-            readPosition(p);
-            if (Date.now() - p.timestamp < 30000)
-              setTracking((previous) =>
-                previous
-                  ? progress(
-                      previous,
-                      [p.coords.latitude, p.coords.longitude],
-                      p.coords.accuracy,
-                    )
-                  : previous,
-              );
-          },
-          locationFailed,
-          { maximumAge: 5000, timeout: 15000 },
+    }
+    return watchJourneyGps((fix) => {
+      setTripFix(fix);
+      if (fix)
+        setTracking((previous) =>
+          previous ? progress(previous, fix.coords, fix.accuracy) : previous,
         );
-    };
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [tracking?.status, useGps, plus]);
+    }, setGpsStatus);
+  }, [gpsActive]);
   useEffect(() => {
     if (!tracking) return;
     const w = widgetSnapshot(tracking);
@@ -154,7 +142,7 @@ export function useCompanion() {
           ? last
             ? "Interchange · Next board at " + w.nextStation
             : w.remaining === 2
-              ? "Two station calls left · " + tracking.to
+              ? "Two stops left · " + tracking.to
               : clock >=
                     mytInstant(tracking.date, tracking.journey.start) -
                       10 * 60000 &&
@@ -226,6 +214,8 @@ export function useCompanion() {
     setPrefs,
     clock,
     gps,
+    tripFix: gpsActive ? tripFix : null,
+    gpsStatus: gpsActive ? gpsStatus : "",
     locating,
     locationError,
     locate,
@@ -240,7 +230,87 @@ export function useCompanion() {
   };
 }
 
-export default function Companion({ c, Dialog, assign, planCommute }) {
+function ProfileGroup({ icon: Icon, title, children }) {
+  return (
+    <details className="profileGroup">
+      <summary>
+        <Icon />
+        {title}
+        <ChevronDown />
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+function TravelInfo({ ms }) {
+  const updated = [
+    ...new Set(Object.values(sources).map(([, at]) => at.slice(0, 10))),
+  ].sort();
+  return (
+    <ProfileGroup
+      icon={Info}
+      title={ms ? "Maklumat perjalanan" : "Travel information"}
+    >
+      <p>
+        All times are Malaysia time. Check fares, seat availability and service
+        changes with your operator.
+      </p>
+      <p>
+        KTMB times after 5 January 2027 are estimates. ETS journeys cover
+        January and February. Rapid KL and airport train times are approximate.
+      </p>
+      <p>
+        Allow extra time for road travel and transfers. Confirm the walk between
+        the two Gombak stations locally.
+      </p>
+      <p>
+        Train positions are available for KTMB only. RailMY cannot confirm
+        delays or disruptions.
+      </p>
+      <small>Timetables downloaded {updated.join(", ")}</small>
+      <a
+        href="https://www.ktmb.com.my/TrainTime.html"
+        target="_blank"
+        rel="noreferrer"
+      >
+        KTMB timetables
+      </a>
+      <a href="https://myrapid.com.my/" target="_blank" rel="noreferrer">
+        Rapid KL
+      </a>
+      <a href="https://www.kliaekspres.com/" target="_blank" rel="noreferrer">
+        KLIA Ekspres and Transit
+      </a>
+      <a href="https://www.ecrl.com.my/en/faq" target="_blank" rel="noreferrer">
+        ECRL tickets and boarding
+      </a>
+      <details className="mapCredits">
+        <summary>Map credits</summary>
+        <p>
+          Routes and terrain are approximate. Building heights are illustrative.
+        </p>
+        <a href="https://openfreemap.org/">OpenFreeMap</a>
+        <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>
+        <a href="https://www.openstreetmap.org/copyright">
+          © OpenStreetMap contributors
+        </a>
+        <a href="https://www.naturalearthdata.com/">Natural Earth</a>
+        <a href="https://registry.opendata.aws/terrain-tiles/">
+          AWS Terrain Tiles · Mapzen, SRTM
+        </a>
+      </details>
+    </ProfileGroup>
+  );
+}
+
+export default function Companion({
+  c,
+  Dialog,
+  assign,
+  planCommute,
+  JourneyTerrain,
+}) {
   const { panel, open, tracking, plus, prefs, setPrefs } = c;
   const [expense, setExpense] = useState("");
   const [choice, setChoice] = useState("monthly");
@@ -262,9 +332,8 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
     journey: ms ? "Perjalanan aktif" : "Active journey",
     commute: ms ? "Ulang-alik" : "Smart commute",
     insights: ms ? "Statistik perjalanan" : "Travel insights",
-    settings: ms ? "Tetapan RailMY" : "RailMY preferences",
+    settings: ms ? "Profil" : "Profile",
   };
-  const useGate = (section) => open(plus ? section : "plus");
   const localPanel = [
     "location",
     "plus",
@@ -363,44 +432,53 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
             )}
             {panel === "plus" && (
               <>
-                <p>Sandbox membership · no payment or automatic renewal.</p>
-                <div className="comparison">
-                  <section>
-                    <strong>Free</strong>
-                    <p>
-                      Planner, maps, station search, basic live tracking, fares,
-                      saved trips and offline access.
-                    </p>
-                  </section>
-                  <section>
-                    <strong>RailMY+</strong>
-                    <p>
-                      Journey tracking, commute presets, local reminders, travel
-                      insights, exports and personalisation.
-                    </p>
-                  </section>
-                </div>
-                <div className="comparison">
-                  {[
-                    ["monthly", "RM3.90", "month"],
-                    ["yearly", "RM34.90", "year"],
-                  ].map(([id, price, period]) => (
-                    <button
-                      type="button"
-                      className="priceOption"
-                      key={id}
-                      aria-pressed={choice === id}
-                      onClick={() => setChoice(id)}
-                    >
-                      <strong>{price}</strong>
-                      <small>per {period}</small>
-                    </button>
-                  ))}
-                </div>
+                {(!c.membership || plus) && (
+                  <p>
+                    Free trial on this device. No payment or automatic renewal.
+                  </p>
+                )}
+                {!c.membership && (
+                  <>
+                    <div className="comparison">
+                      <section>
+                        <strong>Free</strong>
+                        <p>
+                          Planner, maps, station search, basic live tracking,
+                          fares, saved trips and offline access.
+                        </p>
+                      </section>
+                      <section>
+                        <strong>RailMY+</strong>
+                        <p>
+                          Journey tracking, commute presets, local reminders,
+                          travel insights, exports and personalisation.
+                        </p>
+                      </section>
+                    </div>
+                    <small>Planned pricing</small>
+                    <div className="comparison">
+                      {[
+                        ["monthly", "RM3.90", "month"],
+                        ["yearly", "RM34.90", "year"],
+                      ].map(([id, price, period]) => (
+                        <button
+                          type="button"
+                          className="priceOption"
+                          key={id}
+                          aria-pressed={choice === id}
+                          onClick={() => setChoice(id)}
+                        >
+                          <strong>{price}</strong>
+                          <small>per {period}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {plus ? (
                   <>
                     <p>
-                      Sandbox trial active until{" "}
+                      Trial ends{" "}
                       {new Date(c.membership.ends).toLocaleDateString()} ·{" "}
                       {c.membership.plan}
                     </p>
@@ -410,17 +488,19 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
                         c.setMembership({ ...c.membership, cancelled: true })
                       }
                     >
-                      Cancel sandbox trial
+                      End trial now
                     </button>
                   </>
                 ) : c.membership ? (
-                  <p>The sandbox trial on this device has ended.</p>
+                  <p>
+                    Your free trial has ended. Paid plans are not available yet.
+                  </p>
                 ) : (
                   <button
                     className="primary"
                     onClick={() => c.setMembership(startTrial(choice))}
                   >
-                    Start 14-day sandbox trial
+                    Start 14-day free trial
                   </button>
                 )}
               </>
@@ -438,7 +518,7 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
                         ? "Arrived"
                         : w.nextStation
                           ? "Next · " + w.nextStation
-                          : "Rail legs complete")}
+                          : "Last train stop reached")}
                 </p>
                 <p>
                   {w.confirmedStation
@@ -446,36 +526,45 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
                     : "Waiting for first station confirmation"}
                 </p>
                 <p>
-                  {w.remaining} station calls left · {w.timing} arrival{" "}
+                  {w.remaining} stops left · {w.timing} arrival{" "}
                   {myTime.format(Date.parse(w.eta))} MYT
                   {tracking.status === "active" && minutes > 0
                     ? " · " + minutes + " min"
                     : ""}
                 </p>
-                {tracking.status === "active" && w.nextStation && (
-                  <>
-                    <label className="inlineOption">
-                      <input
-                        type="checkbox"
-                        checked={c.useGps}
-                        disabled={!plus}
-                        onChange={(e) => c.setGpsTracking(e.target.checked)}
-                      />{" "}
-                      Confirm nearby station calls while RailMY is open
-                    </label>
-                    <small>
-                      Use manual confirmation if GPS is unavailable or a stop
-                      was missed.
-                    </small>
-                    {c.locationError && <p role="status">{c.locationError}</p>}
-                    <button
-                      className="minor"
-                      onClick={() => c.setTracking(advance)}
-                    >
-                      Confirm {w.nextStation}
-                    </button>
-                  </>
-                )}
+                <JourneyTerrain
+                  journey={tracking.journey}
+                  from={tracking.from}
+                  to={tracking.to}
+                  fix={c.tripFix}
+                  status={c.gpsStatus}
+                />
+                {tracking.status === "active" &&
+                  (w.nextStation || c.useGps) && (
+                    <>
+                      <label className="inlineOption">
+                        <input
+                          type="checkbox"
+                          checked={c.useGps}
+                          disabled={!plus}
+                          onChange={(e) => c.setGpsTracking(e.target.checked)}
+                        />{" "}
+                        Use GPS to confirm stops while RailMY is open
+                      </label>
+                      <small>
+                        Use manual confirmation if GPS is unavailable or a stop
+                        was missed.
+                      </small>
+                      {w.nextStation && (
+                        <button
+                          className="minor"
+                          onClick={() => c.setTracking(advance)}
+                        >
+                          Confirm {w.nextStation}
+                        </button>
+                      )}
+                    </>
+                  )}
                 {tracking.status !== "arrived" && (
                   <button
                     className="minor"
@@ -596,7 +685,7 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
                           )
                         }
                       >
-                        Share snapshot on WhatsApp
+                        Share arrival time on WhatsApp
                       </a>
                     )}
                   </>
@@ -605,10 +694,7 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
             )}
             {panel === "commute" && (
               <>
-                <p>
-                  Set your regular stations and departure times. RailMY uses the
-                  current timetable snapshot.
-                </p>
+                <p>Choose your usual stations and departure times.</p>
                 {["home", "work", "university"].map((key) => (
                   <label key={key}>
                     {key}
@@ -795,122 +881,155 @@ export default function Companion({ c, Dialog, assign, planCommute }) {
             )}
             {panel === "settings" && (
               <>
-                <p>Guest profile · this device</p>
-                {(prefs.favorites || []).length > 0 && (
-                  <section>
-                    <strong>Favourite stations</strong>
-                    {(prefs.favorites || []).map((n) => (
-                      <div key={n} className="companionRow">
-                        <button
-                          className="minor"
-                          onClick={() => {
-                            assign(n, 0);
-                            close();
-                          }}
-                        >
-                          {n}
-                        </button>
-                        <button
-                          className="minor"
-                          aria-label={"Remove " + n}
-                          onClick={() =>
-                            setPrefs({
-                              ...prefs,
-                              favorites: prefs.favorites.filter((s) => s !== n),
-                            })
+                <div className="profileMenu">
+                  {prefs.name?.trim() && (
+                    <strong className="profileName">{prefs.name.trim()}</strong>
+                  )}
+                  {(prefs.favorites || []).length > 0 && (
+                    <ProfileGroup
+                      icon={Star}
+                      title={ms ? "Stesen kegemaran" : "Favourite stations"}
+                    >
+                      {(prefs.favorites || []).map((n) => (
+                        <div key={n} className="companionRow">
+                          <button
+                            className="minor"
+                            onClick={() => {
+                              assign(n, 0);
+                              close();
+                            }}
+                          >
+                            {n}
+                          </button>
+                          <button
+                            className="minor"
+                            aria-label={"Remove " + n}
+                            onClick={() =>
+                              setPrefs({
+                                ...prefs,
+                                favorites: prefs.favorites.filter(
+                                  (s) => s !== n,
+                                ),
+                              })
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </ProfileGroup>
+                  )}
+                  <ProfileGroup
+                    icon={Settings2}
+                    title={ms ? "Tetapan" : "Preferences"}
+                  >
+                    <small>
+                      {ms
+                        ? "Disimpan pada peranti ini sahaja."
+                        : "Saved on this device only."}
+                    </small>
+                    <label>
+                      {ms ? "Nama paparan" : "Display name"}
+                      <input
+                        value={prefs.name || ""}
+                        maxLength={60}
+                        onChange={(e) =>
+                          setPrefs({ ...prefs, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      {ms ? "Bahasa menu profil" : "Profile menu language"}
+                      <select
+                        value={prefs.language}
+                        onChange={(e) =>
+                          setPrefs({ ...prefs, language: e.target.value })
+                        }
+                      >
+                        <option value="en">English</option>
+                        <option value="ms">Bahasa Melayu</option>
+                      </select>
+                    </label>
+                    <label>
+                      {ms ? "Tema" : "Theme"}
+                      <select
+                        value={prefs.theme}
+                        onChange={(e) =>
+                          setPrefs({ ...prefs, theme: e.target.value })
+                        }
+                      >
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                        <option value="amoled">AMOLED</option>
+                      </select>
+                    </label>
+                  </ProfileGroup>
+                  {plus && (
+                    <>
+                      <button
+                        className="profileItem"
+                        onClick={() => open("commute")}
+                      >
+                        <CalendarClock />
+                        {labels.commute}
+                      </button>
+                      <button
+                        className="profileItem"
+                        onClick={() => open("insights")}
+                      >
+                        <ChartColumn />
+                        {labels.insights}
+                      </button>
+                      <button
+                        className="profileItem"
+                        onClick={async () => {
+                          if (prefs.reminders) {
+                            setPrefs({ ...prefs, reminders: false });
+                            return;
                           }
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </section>
-                )}
-                <label>
-                  Display name
-                  <input
-                    value={prefs.name || ""}
-                    maxLength={60}
-                    onChange={(e) =>
-                      setPrefs({ ...prefs, name: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Companion labels
-                  <select
-                    value={prefs.language}
-                    onChange={(e) =>
-                      setPrefs({ ...prefs, language: e.target.value })
-                    }
-                  >
-                    <option value="en">English</option>
-                    <option value="ms">Bahasa Melayu</option>
-                  </select>
-                </label>
-                <label>
-                  Theme
-                  <select
-                    value={prefs.theme}
-                    onChange={(e) =>
-                      setPrefs({ ...prefs, theme: e.target.value })
-                    }
-                  >
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                    <option value="amoled">AMOLED</option>
-                  </select>
-                </label>
-                <button
-                  className="minor"
-                  onClick={async () => {
-                    if (!plus) {
-                      open("plus");
-                      return;
-                    }
-                    if (prefs.reminders) {
-                      setPrefs({ ...prefs, reminders: false });
-                      return;
-                    }
-                    if (!globalThis.Notification) {
-                      inform("Notifications unsupported on this browser.");
-                      return;
-                    }
-                    const result = await Notification.requestPermission().catch(
-                      () => null,
-                    );
-                    if (result === "granted") {
-                      setPrefs({ ...prefs, reminders: true });
-                      inform("Enabled while RailMY is open.");
-                    } else
-                      inform(
-                        "Permission unavailable. On iPhone, open the installed app.",
-                      );
-                  }}
-                >
-                  {prefs.reminders
-                    ? "Turn off reminders"
-                    : "Enable foreground reminders"}
-                </button>
-                {[
-                  ["commute", labels.commute],
-                  ["insights", labels.insights],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    className="minor"
-                    onClick={() => useGate(key)}
-                  >
-                    {label}
-                    {plus ? "" : " · Plus"}
+                          if (!globalThis.Notification) {
+                            inform(
+                              "Notifications unsupported on this browser.",
+                            );
+                            return;
+                          }
+                          const result =
+                            await Notification.requestPermission().catch(
+                              () => null,
+                            );
+                          if (result === "granted") {
+                            setPrefs({ ...prefs, reminders: true });
+                            inform("Enabled while RailMY is open.");
+                          } else
+                            inform(
+                              "Permission unavailable. On iPhone, open the installed app.",
+                            );
+                        }}
+                      >
+                        <Bell />
+                        {prefs.reminders
+                          ? ms
+                            ? "Matikan peringatan"
+                            : "Turn off reminders"
+                          : ms
+                            ? "Aktifkan peringatan"
+                            : "Enable journey reminders"}
+                      </button>
+                    </>
+                  )}
+                  <button className="profileItem" onClick={() => open("plus")}>
+                    <CirclePlus />
+                    {plus
+                      ? ms
+                        ? "Urus RailMY+"
+                        : "Manage RailMY+"
+                      : "RailMY+"}
                   </button>
-                ))}
-                <button className="minor" onClick={() => open("plus")}>
-                  Manage RailMY+
-                </button>
+                  <TravelInfo ms={ms} />
+                </div>
               </>
             )}
-            <p role="status">{message}</p>
+            {message && <p role="status">{message}</p>}
           </div>
         </Dialog>
       )}

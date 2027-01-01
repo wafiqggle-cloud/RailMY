@@ -123,7 +123,7 @@ html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) main.bento {
   background: var(--paper);
 }
 @media (max-width: 600px) {
-  header .railAccount {
+  header .appTools:not(.railAccount) {
     margin-left: auto;
   }
   header .localClock {
@@ -155,5 +155,156 @@ html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) main.bento {
   .travelReport .printHide,
   .travelReport .printHide * {
     display: none;
+  }
+}
+.journeyPopup {
+  margin-top: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 8px;
+}
+.journeyPopupMap {
+  position: relative;
+  overflow: hidden;
+  height: clamp(245px, 46dvh, 420px);
+  min-width: 0;
+  border-radius: 14px;
+  background: #e9f0f5;
+  isolation: isolate;
+}
+.journeyPopupMap .orbit,
+.journeyZoom {
+  position: absolute;
+  top: 8px;
+  bottom: auto;
+  transform: none;
+  display: flex;
+  border-radius: var(--pill);
+  padding: 2px;
+}
+.journeyPopupMap .orbit {
+  left: 8px;
+}
+.journeyZoom {
+  right: 8px;
+}
+.journeyZoom button {
+  width: 38px;
+  height: 38px;
+}
+.journeyPopupMap .terrainCredit {
+  font-size: clamp(9px, 2.4vw, 10px);
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
+.journeyPopupMap .streetStatus {
+  bottom: 25px;
+  color: #0a2339;
+}
+.journeyPopupActions [aria-pressed="true"] {
+  background: var(--paper);
+  padding: 0 10px;
+  border-radius: var(--pill);
+}
+.journeyPopupActions button {
+  gap: 5px;
+  font-size: 14px;
+}
+@media (max-width: 340px) {
+  .journeyPopupMap .orbit button:not(:nth-child(2)),
+  .journeyZoom button {
+    width: 33px;
+  }
+}
+.journeyPopupActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.journeyPopupActions button,
+.optionalTracking {
+  min-height: 42px;
+}
+.journeyPopup p,
+.journeyPopup small {
+  margin: 0;
+}
+.optionalTracking {
+  margin-top: 8px;
+}
+.profileMenu {
+  display: grid;
+}
+.profileGroup {
+  margin: 0;
+}
+.profileMenu > * + * {
+  border-top: 1px solid var(--border);
+}
+.profileGroup > summary,
+.profileItem {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 50px;
+  font-weight: 600;
+  list-style: none;
+}
+.profileGroup > summary::-webkit-details-marker {
+  display: none;
+}
+.profileGroup > summary > svg,
+.profileItem > svg {
+  width: 19px;
+  height: 19px;
+  color: var(--accent);
+}
+.profileGroup > summary > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.profileGroup[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.profileGroup > div {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 16px;
+  cursor: auto;
+}
+.profileGroup :is(small, p, details) {
+  margin: 0;
+}
+.mapCredits summary {
+  cursor: pointer;
+}
+.mapCredits :is(a, p) {
+  display: block;
+  margin-top: 12px;
+}
+
+.plusBadge {
+  color: var(--yellow);
+  font-size: 1.2em;
+}
+.profileName {
+  overflow-wrap: anywhere;
+  padding: 0 0 14px;
+}
+@media (min-width: 781px) and (max-width: 900px) {
+  header {
+    gap: 8px;
+  }
+  header nav button {
+    padding: 0 8px;
+  }
+  header .localClock {
+    display: none;
+  }
+  header .appTools:not(.railAccount) {
+    margin-left: auto;
   }
 }

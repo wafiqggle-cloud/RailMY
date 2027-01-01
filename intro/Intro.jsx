@@ -1,7 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import React, { useLayoutEffect, useRef } from "react";
 import drawing from "./train.svg?raw";
-import sound from "./arrival.mp3";
 import { createScene, duration } from "./train.js";
 
 export function autoIntro() {
@@ -19,26 +17,11 @@ export function autoIntro() {
   return true;
 }
 
-export function Intro({ replay, close }) {
+export function Intro({ close }) {
   const dialog = useRef(),
-    scene = useRef(),
-    track = useRef(),
-    start = useRef();
-  const [audible, setAudible] = useState(false);
-  function playSound() {
-    const audio = track.current;
-    audio.currentTime = Math.min(
-      duration,
-      (performance.now() - start.current) / 1000,
-    );
-    audio
-      .play()
-      .then(() => setAudible(true))
-      .catch(() => setAudible(false));
-  }
+    scene = useRef();
   useLayoutEffect(() => {
-    const modal = dialog.current,
-      audio = track.current;
+    const modal = dialog.current;
     if (!modal.showModal) {
       close();
       return;
@@ -47,12 +30,11 @@ export function Intro({ replay, close }) {
     // Populate once so React updates never replace the animated SVG nodes.
     scene.current.innerHTML = drawing;
     const frame = createScene(scene.current.firstElementChild);
-    start.current = performance.now();
+    const startedAt = performance.now();
     frame(0);
-    if (replay) playSound();
     let request;
     const tick = (now) => {
-      const elapsed = Math.max(0, (now - start.current) / 1000);
+      const elapsed = Math.max(0, (now - startedAt) / 1000);
       frame(Math.min(duration, elapsed));
       if (elapsed >= duration) {
         close();
@@ -65,7 +47,6 @@ export function Intro({ replay, close }) {
     return () => {
       clearTimeout(limit);
       cancelAnimationFrame(request);
-      audio.pause();
       modal.close();
     };
   }, []);
@@ -77,19 +58,7 @@ export function Intro({ replay, close }) {
       onCancel={close}
     >
       <div className="arrivalArt" aria-hidden="true" ref={scene} />
-      <audio ref={track} src={sound} preload="auto" />
       <div className="arrivalActions">
-        <button
-          aria-label={audible ? "Mute intro" : "Play intro sound"}
-          onClick={() => {
-            if (audible) {
-              track.current.pause();
-              setAudible(false);
-            } else playSound();
-          }}
-        >
-          {audible ? <Volume2 /> : <VolumeX />}
-        </button>
         <button onClick={close}>Skip intro</button>
       </div>
     </dialog>

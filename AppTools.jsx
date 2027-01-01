@@ -96,7 +96,7 @@ export function AppTools({ Dialog }) {
       </button>
       {(panel === "intro" || panel === "replay") &&
         createPortal(
-          <Intro replay={panel === "replay"} close={close} />,
+          <Intro close={close} />,
           document.getElementById("root"),
         )}
       {panel === "app" &&
@@ -151,7 +151,7 @@ export function AppTools({ Dialog }) {
               )}
               <button className="minor" onClick={() => setPanel("replay")}>
                 <Play />
-                Replay intro with sound
+                Replay intro
               </button>
             </div>
           </Dialog>,

@@ -9,7 +9,6 @@ import {
   Clock3,
   Bookmark,
   Search,
-  Info,
   ChevronDown,
   X,
   ArrowLeft,
@@ -33,7 +32,6 @@ import {
   upcoming,
   nearby,
   booking,
-  sources,
   today,
   now,
   links,
@@ -47,6 +45,7 @@ import "./motion.css";
 import "./app.css";
 import "./companion.css";
 import Companion, { useCompanion } from "./Companion.jsx";
+import JourneyMapPopup, { JourneyTerrain } from "./JourneyMapPopup.jsx";
 import JourneyTickets from "./JourneyTickets";
 import { AppTools } from "./AppTools";
 import { useAppState } from "./appState";
@@ -291,7 +290,7 @@ function Find({ choose, which, close }) {
               {n}
               <small>
                 {S[n]?.future
-                  ? "Unavailable for routing"
+                  ? "No passenger service"
                   : S[n]
                     ? [...new Set(S[n].lines.map(operator))].join(" · ")
                     : nearby(n)
@@ -318,79 +317,6 @@ function Find({ choose, which, close }) {
         </button>
       )}
       <p>{message}</p>
-    </Dialog>
-  );
-}
-function Sources({ close }) {
-  return (
-    <Dialog title="Data sources" close={close}>
-      <p>
-        All times are Malaysia time. RailMY shows published schedules and
-        estimates. Geographic mode shows recent KTMB vehicle reports when
-        available. Seat availability and dynamic fares require an operator
-        check.
-      </p>
-      <p>
-        KTMB’s January GTFS ends 5 January 2027. Later departures repeat the
-        published weekday patterns as estimates. ETS is limited to January and
-        February. Rapid KL uses headways from the feed ending 31 December 2026.
-        Airport services use approximate intervals and journey times.
-      </p>
-      <p>
-        Walking, gates and connection margins are planning allowances. The
-        Gombak transfer is provisional. ECRL describes the terminal as near LRT
-        Gombak and does not publish a walking time. Verify transfers, holiday
-        changes and separate tickets with the operators. Road access assumes
-        1.35 times straight-line distance, 35 km/h and 8 minutes for pickup.
-        Geographic locations and tracks are approximate.
-      </p>
-      <p>
-        Malaysia 3D exaggerates elevation. Rail paths without published track
-        shapes are approximate connections between stations.
-      </p>
-      <p>
-        Zoom in to load road names and building outlines from OpenStreetMap.
-        Building heights are illustrative. Local details depend on internet
-        access and map coverage.
-      </p>
-      <a href="https://openfreemap.org/">OpenFreeMap · Street tiles</a>
-      <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>
-      <a href="https://www.openstreetmap.org/copyright">
-        © OpenStreetMap contributors
-      </a>
-      <a href="https://www.naturalearthdata.com/">
-        Natural Earth · State boundaries and coastlines
-      </a>
-      <a href="https://registry.opendata.aws/terrain-tiles/">
-        AWS Terrain Tiles · Mapzen, SRTM elevation
-      </a>
-      {Object.entries(sources).map(([k, [url, t]]) => (
-        <a key={k} href={url} target="_blank" rel="noreferrer">
-          {k.replace(".zip", " GTFS").replace(".html", " timetable")} ·{" "}
-          {t.slice(0, 10)}
-          <ExternalLink />
-        </a>
-      ))}
-      <a href="https://developer.data.gov.my/realtime-api/gtfs-realtime">
-        KTMB live vehicle feed · 30 second refresh
-      </a>
-      <a href="https://www.ktmb.com.my/ets-platinum/">ETS Platinum classes</a>
-      <a href="https://www.ktmb.com.my/ets-gold/">ETS Gold classes</a>
-      <a href="https://www.ktmb.com.my/TrainTime.html">KTMB timetables</a>
-      <a href="https://online.ktmb.com.my/">KTMB · KITS tickets</a>
-      <a href="https://www.kliaekspres.com/">
-        ERL · KLIA Ekspres and KLIA Transit tickets
-      </a>
-      <a href="https://www.kliaekspres.com/products-fares/interrail-tickets-for-erl-ktmb/">
-        ERL and KTMB · Combined tickets
-      </a>
-      <a href="https://myrapid.com.my/">
-        Rapid KL · Network Alignment Map 2026 (July)
-      </a>
-      <a href="https://www.ecrl.com.my/en/faq">
-        ECRL · Fares, ticket cut-off and boarding
-      </a>
-      <a href="https://www.mrl.com.my/">Malaysia Rail Link</a>
     </Dialog>
   );
 }
@@ -455,7 +381,7 @@ function Card({ j, active, choose, from, to, date, seat }) {
           {j.path.some((p) => p.estimate) || j.finish.mode || j.access.mode
             ? "Estimated"
             : "Scheduled"}
-          {j.transfers ? " · Buffers met" : ""}
+          {j.transfers > 0 && " · Transfer time included"}
         </small>
         <div className="between accent">
           {!active ? "Select journey" : more ? "Hide details" : "View journey"}
@@ -677,18 +603,15 @@ function App() {
         <AppTools Dialog={Dialog} />
         <button
           className="appTools railAccount"
-          aria-label="RailMY preferences"
+          aria-label={companion.prefs.language === "ms" ? "Profil" : "Profile"}
           onClick={() => companion.open("settings")}
         >
-          {companion.plus ? "RailMY+" : "Profile"}
-        </button>
-        <button
-          className="info"
-          aria-label="Data sources"
-          onClick={() => open("sources")}
-        >
-          <Info />
-          <span>Data sources</span>
+          {companion.prefs.language === "ms" ? "Profil" : "Profile"}
+          {companion.plus && (
+            <b className="plusBadge" aria-label="RailMY+">
+              +
+            </b>
+          )}
         </button>
       </header>
       <main
@@ -751,9 +674,7 @@ function App() {
                   <p>
                     {date} · From {time} MYT
                   </p>
-                  {hidden.length > 0 && (
-                    <p>Some lines are hidden and excluded from routing.</p>
-                  )}
+                  {hidden.length > 0 && <p>Your search skips hidden lines.</p>}
                   {results.length ? (
                     <>
                       <select
@@ -788,11 +709,9 @@ function App() {
                       {journey && (
                         <button
                           className="primary"
-                          onClick={() =>
-                            companion.start(journey, date, from, to)
-                          }
+                          onClick={() => open("journey-map")}
                         >
-                          Track journey{companion.plus ? "" : " · RailMY+"}
+                          <MapPin size={18} /> Journey map
                         </button>
                       )}
                       {results.length > 1 && (
@@ -823,9 +742,8 @@ function App() {
                     <p>
                       {ecrl === "Express" &&
                         "No Express connection found. Try All ECRL. "}
-                      No connection found in the search window. Check the date,
-                      station availability and visible lines, or try an earlier
-                      departure.
+                      No journeys found. Try an earlier time, another date or
+                      check hidden lines.
                     </p>
                   )}
                 </>
@@ -970,11 +888,12 @@ function App() {
           }}
           journey={tab === 0 ? journey : null}
           {...{ mode, setMode, hidden, focus, pick, from, to }}
-          gps={companion.gps}
+          gps={companion.tripFix ?? companion.gps}
           openSearch={() => open(2)}
         />
       </main>
       <Companion
+        JourneyTerrain={JourneyTerrain}
         c={companion}
         Dialog={Dialog}
         assign={assign}
@@ -1010,18 +929,25 @@ function App() {
           close={close}
         />
       )}
-      {modal === "sources" && <Sources close={close} />}
+      {modal === "journey-map" && journey && (
+        <Dialog title="Journey map" close={close}>
+          <JourneyMapPopup journey={journey} from={from} to={to} />
+          <button
+            className="minor optionalTracking"
+            onClick={() => {
+              close();
+              companion.start(journey, date, from, to);
+            }}
+          >
+            {companion.plus ? "Track journey" : "Track journey · RailMY+"}
+          </button>
+        </Dialog>
+      )}
       {modal === "station" && current && (
         <Dialog title={focus} close={close}>
           <p>
-            {[
-              ...current.codes,
-              current.ktmbId && "KTMB ID " + current.ktmbId,
-              current.state,
-            ]
-              .filter(Boolean)
-              .join(" · ")}{" "}
-            {current.future ? "Unavailable for passenger routing" : ""}
+            {[...current.codes, current.state].filter(Boolean).join(" · ")}{" "}
+            {current.future ? "No passenger service" : ""}
           </p>
           {current.lines.map((l) => (
             <div key={l} className="stationLine">
@@ -1068,10 +994,7 @@ function App() {
               <summary>
                 Departures · {date} from {time}
               </summary>
-              <p>
-                Fixed timetable only. Check ticket availability and service
-                updates.
-              </p>
+              <p>Check availability and service updates with the operator.</p>
               {upcoming(focus, date, time)
                 .slice(0, 20)
                 .map(({ t, d }) => (
@@ -1084,12 +1007,7 @@ function App() {
                 ))}
               {current.lines.some((l) =>
                 ["ERL", "Rapid KL"].includes(operator(l)),
-              ) && (
-                <p>
-                  For frequency-based lines, use Find journeys for estimated
-                  departures.
-                </p>
-              )}
+              ) && <p>Use Find journeys for estimated departure times.</p>}
             </details>
           )}
           {["Terminal Bersepadu Gombak", "Gombak"].includes(focus) && (

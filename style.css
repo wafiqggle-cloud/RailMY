@@ -111,7 +111,6 @@ header {
   margin-right: 8px;
 }
 .brand span,
-.info:hover,
 header button:hover {
   color: var(--yellow);
 }
@@ -120,8 +119,7 @@ nav {
   align-items: center;
   gap: 4px;
 }
-nav button,
-.info {
+nav button {
   font-size: 14px;
   color: #cfdae3;
   font-weight: 550;
@@ -151,11 +149,6 @@ nav button.active {
   color: #bbcad6;
   letter-spacing: 0.7px;
   margin-left: 4px;
-}
-.info {
-  border-left: 1px solid #ffffff38;
-  padding-left: 22px;
-  font-size: 13px;
 }
 .accent,
 .minor {
@@ -462,9 +455,15 @@ aside {
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 11px;
-  background: #fff;
-  padding: 4px;
+  font-size: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: var(--pill);
+  width: max-content;
+  max-width: 56%;
+  text-align: center;
+  pointer-events: none;
 }
 .node circle {
   fill: transparent;
@@ -837,8 +836,7 @@ details {
   }
 }
 @media (max-width: 920px) {
-  .modes svg,
-  .info span {
+  .modes svg {
     display: none;
   }
   .modes button {
@@ -882,9 +880,6 @@ details {
 
   .brand svg {
     width: 22px;
-  }
-  .info span {
-    display: block;
   }
   main {
     height: calc(100dvh - 102px);
@@ -1076,9 +1071,6 @@ details {
   .brand {
     margin-right: 0;
   }
-  .info {
-    padding-left: 12px;
-  }
   .modes button {
     padding: 0 9px;
   }
@@ -1091,12 +1083,6 @@ details {
   }
   .brand img {
     width: 32px;
-  }
-  .info {
-    padding-left: 12px;
-  }
-  .info span {
-    display: none;
   }
   main {
     height: calc(100dvh - 98px);
@@ -1316,10 +1302,6 @@ header :focus-visible {
   nav button {
     height: 36px;
     padding: 0 10px;
-  }
-  .info {
-    min-height: 36px;
-    min-width: 40px;
   }
   .modes button {
     padding: 0 6px;

@@ -320,6 +320,7 @@ export function railway(
     to,
     hover,
     phase = 0,
+    insetMap = false,
   } = {},
 ) {
   const { project } = camera(w, h, c),
@@ -397,13 +398,18 @@ export function railway(
         : [hover, ...anchors, ...major, ...Object.keys(coords)],
     ),
   ].filter((n) => coords[n]);
-  const occupied = [
-    [0, 0, compact ? w : 470, compact ? 62 : 73],
-    [w - 150, 0, w, compact ? 108 : 82],
-    [0, h - 78, 140, h],
-    [w - 68, h - 222, w, h],
-    [w / 2 - 76, h - (compact ? 64 : 70), w / 2 + 76, h],
-  ];
+  const occupied = insetMap
+    ? [
+        [0, 0, w, 55],
+        [0, h - 23, w, h],
+      ]
+    : [
+        [0, 0, compact ? w : 470, compact ? 62 : 73],
+        [w - 150, 0, w, compact ? 108 : 82],
+        [0, h - 78, 140, h],
+        [w - 68, h - 222, w, h],
+        [w / 2 - 76, h - (compact ? 64 : 70), w / 2 + 76, h],
+      ];
   const nodes = [];
   for (const n of names) {
     const [x, y] = coords[n],
@@ -564,7 +570,7 @@ export function hitTest(hits, x, y) {
   }
   return { line };
 }
-export function fitView(w, h, c, names) {
+export function fitView(w, h, c, names, insetMap = false) {
   const points = names.map(position).filter(Boolean);
   if (!points.length) return c;
   const base = { ...c, k: 1, x: 0, y: 0 };
@@ -585,14 +591,14 @@ export function fitView(w, h, c, names) {
           1,
           base.k *
             Math.min(
-              (w - 130) / Math.max(hiX - loX, 1),
-              (h - 180) / Math.max(hiY - loY, 1),
+              (w - (insetMap ? 54 : 130)) / Math.max(hiX - loX, 1),
+              (h - (insetMap ? 114 : 180)) / Math.max(hiY - loY, 1),
             ),
         ),
       );
     else {
       base.x = w / 2 - (loX + hiX) / 2;
-      base.y = h / 2 - (loY + hiY) / 2;
+      base.y = h / 2 + (insetMap ? 16 : 0) - (loY + hiY) / 2;
     }
   }
   return base;
@@ -655,4 +661,32 @@ export function resizeView(prev, w, h, initial) {
   next.x = w / 2 - x;
   next.y = h / 2 - y;
   return next;
+}
+
+// A GPS fix is projected through the same height model and camera as a station.
+// Never snap a traveller to a line or infer a location from the timetable.
+export function followFix(w, h, c, fix, zoomIn = false) {
+  const next = { ...c };
+  if (zoomIn) next.k = Math.max(c.k, 16 / camera(w, h, c).base);
+  const [x, y] = camera(w, h, next).project(xyz(fix.coords));
+  next.x += w / 2 - x;
+  next.y += h / 2 - y;
+  return next;
+}
+
+export function drawFix(ctx, w, h, c, fix) {
+  const cam = camera(w, h, c);
+  const [x, y] = cam.project(xyz(fix.coords));
+  const radius = (fix.accuracy / 111.32) * cam.u;
+  ctx.save();
+  if (radius > 9) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius, radius * cam.pitch, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#007aff26";
+    ctx.fill();
+  }
+  disc(ctx, x, y, 14, "#007aff3d");
+  disc(ctx, x, y, 10, "#fff");
+  disc(ctx, x, y, 7, "#007aff");
+  ctx.restore();
 }
