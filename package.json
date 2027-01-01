@@ -12,6 +12,12 @@
   "keywords": [],
   "author": "",
   "type": "module",
+  "imports": {
+    "#timetable": {
+      "node": "./timetable.node.cjs",
+      "default": "./snapshot.json"
+    }
+  },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.2",
     "@mapbox/vector-tile": "^3.0.0",

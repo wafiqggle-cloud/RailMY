@@ -1,4 +1,4 @@
-import snapshot from "./snapshot.json" with { type: "json" };
+import snapshot from "#timetable";
 export const { shapes, stations: S, routes: R, trips: T, sources } = snapshot;
 export const lines = {
   BC: ["1", "Batu Caves – Pulau Sebang", "17468e", "KTM Komuter"],
