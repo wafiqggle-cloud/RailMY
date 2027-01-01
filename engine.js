@@ -1,0 +1,408 @@
+import snapshot from "./snapshot.json" with { type: "json" };
+export const { shapes, stations: S, routes: R, trips: T, sources } = snapshot;
+export const lines = {
+  BC: ["1", "Batu Caves – Pulau Sebang", "17468e", "KTM Komuter"],
+  PK: ["2", "Tanjung Malim – Port Klang", "c12033", "KTM Komuter"],
+  AG: ["3", "Ampang", "e77424", "Rapid KL"],
+  PH: ["4", "Sri Petaling", "79242f", "Rapid KL"],
+  KJ: ["5", "Kelana Jaya", "dc1e36", "Rapid KL"],
+  EX: ["6", "KLIA Ekspres", "94368e", "ERL"],
+  ERL: ["7", "KLIA Transit", "01a5b5", "ERL"],
+  MR: ["8", "KL Monorail", "7fbd42", "Rapid KL"],
+  KGL: ["9", "Kajang", "007934", "Rapid KL"],
+  SK: ["10", "Skypark Link", "78712d", "KTM Komuter"],
+  SA: ["11", "Shah Alam", "00a4e4", "Rapid KL"],
+  PYL: ["12", "Putrajaya", "f6ce09", "Rapid KL"],
+  BRT: ["B1", "BRT Sunway", "104734", "Rapid KL"],
+  ETS: ["ETS", "KTM ETS", "6046df", "KTM ETS"],
+  EC: ["E", "ECRL", "008582", "ECRL"],
+  SH: ["SH", "Shuttle Timuran", "956138", "KTM Intercity"],
+  ERT: ["ERT", "Ekspres Rakyat Timuran", "88511e", "KTM Intercity"],
+  ST: ["ST", "Shuttle Tebrau", "075985", "Shuttle Tebrau"],
+  SS: ["SS", "Shuttle Selatan", "10499a", "KTM Komuter"],
+  PG: ["PG", "Pasir Gudang", "327ea8", "KTM Komuter"],
+  IP: ["IP", "Ipoh – Butterworth", "23649a", "KTM Komuter"],
+  PB: ["PB", "Padang Besar – Butterworth", "23649a", "KTM Komuter"],
+};
+export const operator = (l) => lines[l][3],
+  color = (l) => "#" + lines[l][2];
+export const booking = (l) =>
+  ({
+    ERL: "https://www.kliaekspres.com/",
+    "Shuttle Tebrau": "https://online.ktmb.com.my/Home/Shuttle",
+    "Rapid KL": "https://myrapid.com.my/",
+    ECRL: "https://ticket.ecrl.com.my/",
+  })[operator(l)] || "https://online.ktmb.com.my/";
+export const links = [
+  ["KL Sentral", "Muzium Negara", 12],
+  ["KL Sentral", "KL Sentral Monorail", 9],
+  ["Terminal Bersepadu Gombak", "Gombak", 15],
+  ["Kuala Lumpur", "Pasar Seni", 9],
+  ["Bank Negara", "Bandaraya", 9],
+  ["Putra", "PWTC", 10],
+  ["Kepong Sentral", "Sri Damansara Timur", 8],
+  ["Plaza Rakyat", "Merdeka", 5],
+  ["Dang Wangi", "Bukit Nanas", 10],
+  ["Medan Tuanku", "Sultan Ismail", 9],
+  ["Sunway-Setia Jaya", "Setia Jaya", 7],
+  ["Glenmarie", "Glenmarie 2", 9],
+];
+export const places = {
+  "Universiti Teknologi PETRONAS (UTP), Seri Iskandar": [4.386, 100.98],
+  "Suria KLCC": [3.157, 101.712],
+  "Petronas Twin Towers": [3.1579, 101.712],
+  "Pavilion Kuala Lumpur": [3.149, 101.7134],
+  "Mid Valley Megamall": [3.118, 101.677],
+  "Sunway Pyramid": [3.072, 101.607],
+  "Universiti Malaya": [3.121, 101.653],
+  "Batu Caves Temple": [3.237, 101.684],
+  "Kuala Lumpur City Centre": [3.157, 101.712],
+  "Johor Bahru City Square": [1.461, 103.764],
+  "Sunway University": [3.067, 101.603],
+  "Seri Iskandar": [4.36, 100.98],
+  "Shah Alam City Centre": [3.074, 101.52],
+  Kuantan: [3.81, 103.32],
+  "Melaka Sentral": [2.22, 102.25],
+};
+export const UTP = Object.keys(places)[0];
+export const nearby = (n) => {
+  if (S[n]) return [{ n, m: 0 }];
+  if (!(n in places)) return [];
+
+  const [a, b] = places[n];
+  return Object.entries(S)
+    .filter(([k, s]) => !s.future && s.xy && s.lines.length)
+    .map(
+      ([
+        k,
+        {
+          xy: [x, y],
+        },
+      ]) => {
+        let km = Math.hypot(x - a, y - b) * 111;
+        return {
+          n: k,
+          km,
+          mode: km <= 1 ? "Walk" : "Road",
+          m: Math.ceil(km * 1.35 * (km <= 1 ? 14 : 1.7)) + (km > 1 ? 8 : 0),
+        };
+      },
+    )
+    .sort((a, b) => a.km - b.km)
+    .filter((p, i, ps) => p.km < Math.min(40, ps[0].km * 2 + 2))
+    .slice(0, 3);
+};
+export const fmt = (m) =>
+  String(Math.floor(m / 60) % 24).padStart(2, "0") +
+  ":" +
+  String(Math.floor(m % 60)).padStart(2, "0") +
+  (m >= 1440 ? " +" + Math.floor(m / 1440) : "");
+export const duration = (m) =>
+  (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + " min";
+export const today = () =>
+  new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+export const now = () =>
+  new Date(Date.now() + 28800000).toISOString().slice(11, 16);
+const fares = [
+  [],
+  [7.7],
+  [16.6, 9.5],
+  [21.6, 14.7, 5.6],
+  [65, 45.4, 11.5, 5.8],
+  [65, 45.4, 11.5, 5.8, 2],
+];
+function fare({ l, from, to }) {
+  if (!["ERL", "EX"].includes(l)) return null;
+  let [a, b] = [from, to].map((n) => R.ERL.indexOf(n)).sort((a, b) => a - b);
+  return fares[b][a];
+}
+function service(t, date, offset) {
+  const d = new Date(Date.parse(date) + offset * 86400000),
+    key = d.toISOString().slice(0, 10).replaceAll("-", "");
+  const ex = snapshot.exceptions.find(
+    (x) => x.date === key && x.service_id === t.service,
+  );
+  if (ex) return ex.exception_type === "1";
+  if (key < (t.start || "20261212") || (key >= "20270301" && t.l === "ETS"))
+    return false;
+  return t.days.includes(d.getUTCDay() || 7);
+}
+function departures(date, hidden, seat, ecrl = "Any") {
+  let stops = {};
+  for (let t of T) {
+    if (
+      hidden.includes(t.l) ||
+      (t.l === "EC" && ecrl !== "Any" && t.kind !== ecrl) ||
+      (seat === "Business" && t.l === "ETS" && !t.id.startsWith("EP"))
+    )
+      continue;
+    for (let day = -1; day <= 1; day++) {
+      if (!service(t, date, day)) continue;
+      t.calls.slice(0, -1).forEach(([n, a, d], i) => {
+        if (day < 0 && d < 1380 && !t.freq?.length) return;
+        (stops[n] ??= []).push({ t, day, i, d });
+      });
+    }
+  }
+  return stops;
+}
+function connection(prev, l, n, walk) {
+  const gate = { ST: 45, EC: 30, ETS: 20, SH: 15, ERT: 20 }[l] || 0;
+  const separate =
+    prev &&
+    (operator(prev) !== operator(l) ||
+      ["Ampang Park", "Bukit Bintang"].includes(n) ||
+      prev === "BRT" ||
+      l === "BRT");
+  const m = walk || (prev ? (separate ? (n === "KL Sentral" ? 12 : 9) : 5) : 0);
+  return {
+    walk: m,
+    buffer: gate + (prev ? (separate ? 5 : 2) : 0),
+    type: walk
+      ? "Walking connection"
+      : separate
+        ? "Separate gates"
+        : "Same station",
+  };
+}
+// Keep booking cards aligned with the ticket count. Through Rapid KL transfers
+// can stay on one ticket, including the Plaza Rakyat–Merdeka paid pedestrian link.
+export function startsTicket(p, i, chain) {
+  return (
+    !i ||
+    operator(p.l) !== "Rapid KL" ||
+    operator(chain[i - 1].l) !== "Rapid KL" ||
+    p.type === "Separate gates" ||
+    (p.type === "Walking connection" &&
+      p.from !== "Plaza Rakyat" &&
+      p.from !== "Merdeka")
+  );
+}
+export const filters = [
+  "Recommended",
+  "Fastest",
+  "Cheapest",
+  "Fewest transfers",
+  "Least walking",
+  "Earliest arrival",
+  "Latest departure",
+];
+export function compare(x, y, f) {
+  const score = (j) =>
+    [
+      j.end + 14 * j.transfers + j.walk,
+      j.end - j.start,
+      j.fare ?? Infinity,
+      j.transfers,
+      j.walk,
+      j.end,
+      -j.start,
+    ][filters.indexOf(f)];
+  return score(x) - score(y) || x.end - y.end || x.transfers - y.transfers;
+}
+// Round-based search. Each round adds one train. A transfer may use one documented footpath.
+export function plan(
+  from,
+  to,
+  date,
+  time,
+  hidden = [],
+  seat = "Any",
+  ecrl = "Any",
+) {
+  const origin = nearby(from),
+    dest = nearby(to),
+    board = departures(date, hidden, seat, ecrl);
+  const [h, m] = time.split(":").map(Number),
+    begin = h * 60 + m;
+  const direct = links.find(
+    ([a, b]) => (a === from && b === to) || (b === from && a === to),
+  );
+  if (direct)
+    return [
+      {
+        path: [],
+        access: origin[0],
+        finish: { n: from, m: direct[2], mode: "Walk" },
+        walk: direct[2],
+        transfers: 0,
+        start: begin,
+        end: begin + direct[2],
+        tickets: 0,
+        fare: 0,
+      },
+    ];
+  if (S[to])
+    for (let [a, b, m] of links)
+      if (to === a || to === b)
+        dest.push({ n: a === to ? b : a, m, mode: "Walk" });
+  let results = [],
+    seen = new Map(),
+    front = origin.map((p) => ({
+      n: p.n,
+      at: begin + p.m,
+      path: [],
+      access: p,
+      walk: p.mode === "Walk" ? p.m : 0,
+    }));
+  for (let round = 0; round < 7 && front.length; round++) {
+    const next = new Map();
+    for (const state of front) {
+      const { n, at, path, access } = state,
+        prev = path.at(-1)?.l;
+      let nodes = [[n, 0]];
+      for (let [a, b, m] of links)
+        if (a === n || b === n) nodes.push([n === a ? b : a, m]);
+      for (let [stop, walk] of nodes) {
+        for (let { t, i, day, d } of board[stop] || []) {
+          const { l, calls, id } = t;
+          if (prev === l && (id === path.at(-1).id || !id)) continue;
+          const c = connection(prev, l, stop, walk);
+          const ready = at + c.walk + c.buffer;
+          let shift = day * 1440;
+          if (t.freq?.length) {
+            let offset = d - calls[0][2],
+              start = ready - shift - offset;
+            let band = t.freq.find(
+              ([a, b, f]) => Math.max(start, a) + f / 2 < b,
+            );
+            if (!band) continue;
+            shift += Math.max(start, band[0]) + band[2] / 2 - calls[0][2];
+          }
+          const dep = Math.ceil(d + shift);
+          if (
+            dep < ready ||
+            dep > begin + (round ? 2700 : 1440) ||
+            dep - at > (round ? 600 : 1440)
+          )
+            continue;
+          for (let j = i + 1; j < calls.length; j++) {
+            const [end, a] = calls[j],
+              arr = Math.ceil(a + shift);
+            if (
+              end === n ||
+              arr <= dep ||
+              arr > begin + 2880 ||
+              path.some((p) => p.from === end)
+            )
+              continue;
+            const finish = dest.find((p) => p.n === end);
+            if (finish && path.some((leg) => leg.stops.includes(end))) continue;
+            if (
+              finish &&
+              path.length &&
+              calls.slice(0, i).some((c) => c[0] === path.at(-1).from) &&
+              prev === l
+            )
+              continue;
+            const key = end + "|" + l,
+              walking = state.walk + c.walk;
+            const best = next.get(key);
+            if (
+              !finish &&
+              ((best && best.at <= arr && best.walk <= walking) ||
+                seen.get(key) <= arr)
+            )
+              continue;
+            const leg = {
+              from: stop,
+              to: end,
+              arr,
+              dep,
+              l,
+              id,
+              kind: t.kind,
+              ...c,
+              wait: dep - at - c.walk,
+              stops: calls.slice(i, j + 1).map((x) => x[0]),
+              estimate:
+                !!t.freq?.length ||
+                !!(
+                  t.end &&
+                  Date.parse(date) + day * 86400000 >
+                    Date.parse(t.end.replace(/(....)(..)(..)/, "$1-$2-$3"))
+                ),
+            };
+            const chain = [...path, leg];
+            if (finish) {
+              const cost = chain.map(fare);
+              results.push({
+                path: chain,
+                access,
+                finish,
+                walk: walking + (finish.mode === "Walk" ? finish.m : 0),
+                transfers: round,
+                start:
+                  chain[0].dep -
+                  access.m -
+                  chain[0].walk -
+                  (access.mode || chain[0].walk ? chain[0].buffer : 0),
+                end: arr + finish.m,
+                fare:
+                  cost.includes(null) ||
+                  finish.mode === "Road" ||
+                  access.mode === "Road"
+                    ? null
+                    : cost.reduce((a, b) => a + b),
+                tickets: chain.filter(startsTicket).length,
+              });
+            } else if (
+              !best ||
+              best.at > arr ||
+              (best.at === arr && walking < best.walk)
+            )
+              next.set(key, {
+                n: end,
+                at: arr,
+                path: chain,
+                access,
+                walk: walking,
+              });
+          }
+        }
+      }
+    }
+    for (const [key, row] of next) seen.set(key, row.at);
+    front = [...next.values()];
+  }
+  let keys = new Set();
+  const ordered = results
+    .filter(
+      (j) =>
+        !j.path.some(
+          (p, i) =>
+            i &&
+            p.stops
+              .slice(1)
+              .some((n) => j.path[i - 1].stops.slice(0, -1).includes(n)),
+        ),
+    )
+    .sort((a, b) => compare(a, b, filters[0]));
+  return ordered.filter((j) => {
+    const key =
+      j.path.map((p) => p.l + p.id + p.from + p.to).join("|") + j.finish.n;
+    if (
+      keys.has(key) ||
+      j.transfers > ordered[0].transfers + 1 ||
+      (j.transfers > 0 &&
+        ordered.some(
+          (k) =>
+            k.transfers < j.transfers &&
+            k.start >= j.start &&
+            k.end <= j.end &&
+            k.walk <= j.walk &&
+            k.finish.n === j.finish.n,
+        ))
+    )
+      return false;
+    keys.add(key);
+    return true;
+  });
+}
+
+export function upcoming(n, date, time) {
+  const [h, m] = time.split(":").map(Number);
+  return (departures(date, [], "Any")[n] || [])
+    .filter((x) => !x.t.freq?.length && x.day === 0 && x.d >= h * 60 + m)
+    .sort((a, b) => a.d - b.d);
+}

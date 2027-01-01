@@ -1,0 +1,11 @@
+node_modules
+dist
+*.log
+
+# Local configuration and raw operator downloads
+.env
+.env.*
+!.env.example
+.openai/
+.wrangler/
+data/

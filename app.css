@@ -1,0 +1,315 @@
+header .appTools {
+  flex: none;
+  color: #edf4f8;
+  min-width: 40px;
+  height: 38px;
+  font-size: 1rem;
+  gap: 7px;
+  background: #ffffff12;
+  border: 1px solid #ffffff26;
+  border-radius: var(--pill);
+  padding: 0 14px;
+}
+header .appTools.attention {
+  color: var(--yellow);
+}
+.appPanel section {
+  background: var(--paper);
+  border-radius: var(--card);
+  padding: 16px;
+}
+.appPanel h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+.appPanel h3 svg {
+  width: 19px;
+  color: #157459;
+}
+.appPanel p {
+  font-size: 1rem;
+  margin: 0;
+}
+.appPanel p + p {
+  margin-top: 8px;
+}
+.appPanel {
+  display: grid;
+  gap: 16px;
+}
+.appPanel .minor {
+  min-height: 42px;
+}
+.appPanel .primary {
+  margin: 0;
+  width: 100%;
+}
+.arrival {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: var(--ink);
+  background: #fff;
+  overflow: hidden;
+}
+.arrival[open] {
+  display: grid;
+  place-items: center;
+}
+.arrival::backdrop {
+  background: white;
+}
+.arrivalArt {
+  width: min(95vw, 850px, 120dvh);
+}
+.arrivalArt svg {
+  display: block;
+  width: 100%;
+}
+.arrivalActions {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+}
+.arrivalActions button {
+  min-width: 44px;
+  height: 44px;
+  border-radius: var(--pill);
+  background: var(--paper);
+}
+.arrivalActions button:last-child {
+  padding: 0 18px;
+}
+.arrivalActions button:hover {
+  background: #e1edf3;
+}
+.arrivalActions button:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrival[open] {
+    animation: depart 170ms ease-in 2.43s forwards;
+  }
+  @keyframes depart {
+    to {
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 1150px) {
+  header {
+    gap: 14px;
+  }
+  header .brand {
+    margin-right: 0;
+  }
+  header .appTools {
+    padding: 0 10px;
+  }
+  header .info {
+    padding-left: 14px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1020px) {
+  header .info span,
+  header .appTools:not(.attention) span {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  header {
+    gap: 9px;
+  }
+  header .info {
+    padding-left: 9px;
+  }
+  header .appTools {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  main {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 430px) {
+  header .localClock span {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  header .localClock {
+    display: none;
+  }
+  header .appTools {
+    margin-left: auto;
+  }
+}
+.modes button:disabled {
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* The booking action belongs to the selected journey only. */
+.railTicket {
+  border-top: 1px dashed #a6c9c8;
+  padding: 6px 16px 14px;
+  background: #f0f9f8;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #354f5b;
+  overflow-wrap: anywhere;
+}
+.railTicket .between {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.railTicket strong {
+  color: #006962;
+  font-size: 14px;
+}
+.railTicket button {
+  min-height: 42px;
+  color: var(--accent);
+  gap: 5px;
+  font-size: 13px;
+}
+.railTicket button svg {
+  width: 15px;
+  height: 15px;
+}
+.ticketPair {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  margin-bottom: 3px;
+}
+.railTicket .primary {
+  display: flex;
+  justify-content: center;
+  min-height: 46px;
+  height: auto;
+  padding: 10px 12px;
+  margin: 13px 0 8px;
+  font-size: 15px;
+  text-align: center;
+  background: #006e69;
+  color: white;
+}
+.railTicket .primary:hover {
+  background: #005651;
+}
+.railTicket .primary:active {
+  scale: 0.98;
+}
+.railTicket small {
+  margin: 0;
+  line-height: 1.45;
+  color: #475f6b;
+}
+.railTicket p {
+  font-weight: 600;
+  color: #8a4503;
+}
+.railTicket .ticketOffline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.railTicket label {
+  display: block;
+  margin-top: 10px;
+}
+.railTicket textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+}
+.railTicket .ticketStop {
+  display: inline;
+  max-width: 100%;
+  min-height: 32px;
+  font: inherit;
+  color: var(--ink);
+  font-weight: 670;
+  text-align: left;
+  vertical-align: baseline;
+}
+.railTicket .ticketStop svg {
+  color: #006962;
+  vertical-align: middle;
+  width: 14px;
+  height: 14px;
+}
+.railTicket .ticketStop:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.ticketChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 4px;
+}
+.ticketChoices button {
+  border-radius: var(--pill);
+  background: white;
+  color: var(--ink);
+  border: 1px solid #c4dcdb;
+  padding: 5px 10px 5px 6px;
+  min-height: 36px;
+  font-weight: 620;
+}
+.ticketChoices button[aria-pressed="true"] {
+  color: white;
+  border-color: #006e69;
+  background: #006e69;
+}
+.ticketChoices span {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: #005b55;
+  background: #d7f0ed;
+  font-size: 12px;
+}
+.ticketBody .between > button {
+  white-space: nowrap;
+}
+.ticketBody .between > strong {
+  max-width: 100%;
+}
+.railTicket .bundle,
+.railTicket .gateInfo {
+  border-top: 1px solid #c4dcdb;
+  padding-top: 10px;
+  margin-top: 12px;
+}
+.railTicket .bundle a {
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 36px;
+}
+.railTicket a:not(.primary):hover {
+  text-decoration: underline;
+}

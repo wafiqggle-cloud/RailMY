@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">RailMY</title>
+  <rect width="1024" height="1024" rx="220" fill="#0a2339"/>
+  <g transform="translate(78 207)">
+    <path fill="#ffcb32" d="M152 0h408C690 0 868 151 868 236c0 72-91 124-184 124h-90l210 250H581L400 360h-87L196 610H0l181-369h627c32 0 34-24 13-47-54-61-140-94-231-94H112Z"/>
+    <path fill="#fff" d="m244 133 364 16c63 3 126 27 166 56H210Z"/>
+  </g>
+</svg>
