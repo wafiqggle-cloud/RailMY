@@ -366,7 +366,7 @@ function Intercity({ metal, glass, skirt }) {
   );
 }
 
-function Rapid({ metal, glass, skirt }) {
+function KelanaJaya({ metal, glass, skirt }) {
   return (
     <>
       <Chassis axles={[40, 60, 166, 186, 236, 256, 335, 355]} />
@@ -437,11 +437,320 @@ function Rapid({ metal, glass, skirt }) {
   );
 }
 
+// These are line illustrations, not live vehicle assignments. Ampang and
+// Sri Petaling use the same train family.
+function Doors({ positions, paint, glass, y = 19, width = 25 }) {
+  return positions.map((x) => (
+    <g key={x} transform={`translate(${x} ${y})`}>
+      <rect width={width} height="43" rx="2" fill={paint} stroke="#14284080" />
+      <path d={`M${width / 2} 0v43`} stroke="#192939" strokeWidth="1.3" />
+      {[0, 1].map((i) => (
+        <rect
+          key={i}
+          x={2 + (i * width) / 2}
+          y="5"
+          width={width / 2 - 4}
+          height="19"
+          rx="2"
+          fill={glass}
+          stroke="#0b1829"
+        />
+      ))}
+      <path d={`M2 40H${width - 2}`} stroke="#ffffff80" />
+    </g>
+  ));
+}
+
+function Roof() {
+  return (
+    <g>
+      <path
+        fill="#56697c"
+        d="M54 15L64 7H112L122 15M141 15L148 8H185L192 15M245 15L254 7H318L328 15"
+      />
+      <path
+        stroke="#a2afba"
+        strokeWidth="3"
+        d="M68 9H110M151 10H181M258 9H315"
+      />
+    </g>
+  );
+}
+
+// MRT Corp exterior references, Kajang Line and Putrajaya Line.
+function Mrt({ metal, glass, skirt, putrajaya = false }) {
+  return (
+    <>
+      <Chassis axles={[54, 73, 172, 191, 242, 261, 331, 350]} />
+      <Roof />
+      <path d="M35 14H360V67H28L14 57Z" fill={skirt} />
+      <path
+        d="M6 56L19 18Q21 12 33 12H206V64H14Z M216 12H361V64H216Z"
+        fill={metal}
+        stroke="#485867"
+        strokeWidth="1.5"
+      />
+      <path d="M207 16H215V64H207Z" fill="#1e2735" />
+      <path d="M210 18V63M213 18V63" stroke="#707d8a" />
+      {putrajaya ? (
+        <>
+          <path
+            fill="#404353"
+            d="M19 16Q25 10 39 10H206V15H49L42 20H18ZM216 10H361V15H216Z"
+          />
+          <path
+            fill="#ed2435"
+            d="M6 50L18 18Q22 12 41 14H206V20H44Q47 42 66 62H20Q5 62 6 50ZM216 14H361V20H216Z"
+          />
+          <path fill="#a80d28" d="M9 49L33 47L57 61H20Q8 60 9 49" />
+          <path fill="#161e2d" d="M10 38L19 15Q30 8 42 11L32 36Q28 42 10 38Z" />
+          <path fill={glass} d="M14 34L20 21H35L29 34Z" />
+          <path fill="#152435" d="M38 32L47 45L35 40ZM43 22L47 22L51 32H43Z" />
+          <path stroke="#fff4c0" strokeWidth="3" d="M38 36L41 40" />
+          <path fill="#717884" d="M62 51H206V56H65ZM216 51H362V56H216Z" />
+        </>
+      ) : (
+        <>
+          <path d="M8 47L20 15L33 11H43L31 47L24 56H12Z" fill="#223040" />
+          <path d="M13 38L21 19H37L30 38Z" fill={glass} stroke="#63788a" />
+          <path d="M8 48L32 48L40 39L35 53L23 61H13Z" fill="#394453" />
+          <path d="M9 51L23 52L19 58H12Z" fill="#dce4ee" />
+          <path d="M40 40L45 23H54V40Z" fill={glass} />
+          <path d="M38 44L42 45L38 49Z" fill="#fff" stroke="#00b5d7" />
+          {["#0d8f9c", "#172135", "#c9283b"].map((color, i) => (
+            <path
+              key={color}
+              d={`M41 ${51 + i * 3}H206M216 ${51 + i * 3}H361`}
+              stroke={color}
+              strokeWidth="2.8"
+            />
+          ))}
+        </>
+      )}
+      <Windows
+        xs={[94, 124, 187, 221, 277, 307]}
+        glass={glass}
+        w={17}
+        y={25}
+        h={18}
+      />
+      <Doors
+        positions={[58, 154, 242, 338]}
+        width={30}
+        paint={putrajaya ? "#ffc42c" : "#303947"}
+        glass={glass}
+      />
+    </>
+  );
+}
+
+function Ampang({ metal, glass, skirt }) {
+  return (
+    <>
+      <Chassis axles={[47, 65, 141, 159, 202, 220, 301, 319]} />
+      <Roof />
+      <path d="M17 57H360V66H22Z" fill={skirt} />
+      <path
+        d="M8 43Q11 13 31 12H360V63H30Q8 62 8 43"
+        fill={metal}
+        stroke="#54677a"
+        strokeWidth="1.5"
+      />
+      <path d="M8 44Q8 12 32 11H360V16H49L41 47Q19 57 8 44" fill="#d42139" />
+      <path d="M11 37Q16 14 30 14H42L35 39Q21 45 11 37" fill="#121f34" />
+      <path d="M14 35L20 22H37L33 35Z" fill={glass} />
+      <path d="M22 19H35" stroke="#ffc147" strokeWidth="2" />
+      <path d="M12 41L17 43M29 43L35 40" stroke="#fffad6" strokeWidth="3" />
+      <path d="M44 22H360V45H42Z" fill="#172b43" />
+      <path fill="#125398" d="M10 49Q25 57 45 48H361V55H43Q20 63 10 49" />
+      <path d="M28 60L49 58H360" stroke="#dd2537" strokeWidth="3" />
+      <Windows
+        xs={[47, 95, 115, 162, 189, 234, 254, 300, 320]}
+        glass={glass}
+        y={25}
+        h={17}
+        w={15}
+      />
+      <Doors
+        positions={[67, 134, 207, 274, 340]}
+        width={22}
+        paint={metal}
+        glass={glass}
+      />
+      <path d="M178 13H187V64H178Z" fill="#344556" />
+      <path d="M180 16V62M184 16V62" stroke="#8898a1" />
+    </>
+  );
+}
+
+function ShahAlam({ metal, glass, skirt }) {
+  return (
+    <>
+      <Chassis axles={[49, 70, 157, 178, 226, 247, 328, 349]} />
+      <Roof />
+      <path d="M13 50H360V67H32Z" fill={skirt} />
+      <path
+        d="M7 48L14 26Q18 13 36 12H361V63H30Q7 62 7 48"
+        fill={metal}
+        stroke="#46596b"
+        strokeWidth="1.5"
+      />
+      <path
+        fill="#112639"
+        d="M8 44Q13 12 36 12H49L55 21H361V45H51L30 52L12 51Z"
+      />
+      <path d="M14 39L21 22H42L35 39Z" fill={glass} />
+      <path d="M24 18H41" stroke="#fbbd38" strokeWidth="2" />
+      <path
+        fill="#1265a4"
+        d="M8 45Q17 61 38 41L51 15H360V19H55L48 44L33 54H12Z"
+      />
+      <path d="M10 51L27 55L48 48H361V54H50L31 60L14 57Z" fill="#dc2838" />
+      <path d="M16 46L23 47M32 45L39 39" stroke="#fff" strokeWidth="3" />
+      <Windows
+        xs={[54, 107, 131, 182, 219, 270, 294, 347]}
+        glass={glass}
+        w={18}
+        h={17}
+        y={25}
+      />
+      <Doors positions={[77, 154, 240, 317]} paint="#2071ad" glass={glass} />
+      <path fill="#304557" d="M204 13H215V65H204Z" />
+      <path d="M206 15V64M210 15V64M213 15V64" stroke="#8c9aa6" />
+    </>
+  );
+}
+
+function Monorail({ metal, glass, skirt }) {
+  return (
+    <>
+      <path d="M0 65H360V80H0Z" fill="#9daab3" />
+      <path d="M0 68H360M0 80H360" stroke="#536475" strokeWidth="2" />
+      <path fill="#21384b" d="M34 53H360V69H63Z" />
+      <path
+        fill={skirt}
+        d="M26 55H360V65H278L265 72H211L201 65H105L96 72H58Z"
+      />
+      <path
+        d="M6 47Q9 24 37 15Q48 10 74 10H170V62H53Q6 62 6 47ZM181 10H360V62H181Z"
+        fill={metal}
+        stroke="#526574"
+        strokeWidth="1.5"
+      />
+      <path
+        fill="#173953"
+        d="M8 42Q21 13 60 13H169V41H47Q22 46 8 42ZM181 13H360V41H181Z"
+      />
+      <path d="M15 37Q22 22 46 18L36 36Z" fill={glass} />
+      <path
+        fill="#005994"
+        d="M9 49Q32 56 63 44H170V50H64Q20 60 9 49ZM181 44H360V50H181Z"
+      />
+      <path
+        fill="#df293b"
+        d="M11 53Q34 61 69 52H170V58H71Q32 65 11 53ZM181 52H360V58H181Z"
+      />
+      <path d="M16 46L29 45" stroke="#fffae1" strokeWidth="3.5" />
+      <Windows
+        xs={[48, 94, 114, 184, 231, 251, 299, 319]}
+        glass={glass}
+        y={19}
+        h={18}
+        w={16}
+      />
+      <Doors
+        positions={[67, 136, 204, 272, 341]}
+        y={15}
+        paint={metal}
+        glass={glass}
+      />
+      <path fill="#384958" d="M171 14H180V61H171Z" />
+      <path stroke="#7e909e" d="M174 15V60M177 15V60" />
+    </>
+  );
+}
+
+function Sunway({ glass }) {
+  return (
+    <>
+      <path d="M1 81H360" stroke="#647689" strokeWidth="3" />
+      <path
+        d="M53 68V21Q53 8 68 8H305Q315 8 315 18V71H54Z"
+        fill="#fff"
+        stroke="#263e53"
+        strokeWidth="1.5"
+      />
+      <path d="M101 8L111 3H224L235 8M251 8L260 3H300L306 8" fill="#7f909b" />
+      <path d="M53 43V19Q53 9 68 9H314V45H53Z" fill="#142735" />
+      <path d="M54 47H200L241 56H315V70H54Z" fill="#1a7845" />
+      <path
+        d="M54 62L139 53H230L303 42H315V48L236 61H142L54 67Z"
+        fill="#8fce39"
+      />
+      <path d="M52 18H44V33" stroke="#1a3044" strokeWidth="3" fill="none" />
+      <path d="M57 39V27H80V40Z" fill={glass} />
+      <path d="M58 19H78" stroke="#ffbe42" strokeWidth="3" />
+      <Windows
+        xs={[117, 145, 173, 236, 264, 292]}
+        glass={glass}
+        w={23}
+        y={17}
+        h={23}
+      />
+      {[85, 201].map((x) => (
+        <g key={x}>
+          <rect x={x} y="14" width="29" height="55" rx="2" fill="#0c2234" />
+          <path
+            stroke="#39546a"
+            strokeWidth="10"
+            d={`M${x + 8} 20V64M${x + 21} 20V64`}
+          />
+        </g>
+      ))}
+      {[139, 263].map((cx) => (
+        <g key={cx}>
+          <circle cx={cx} cy="67" r="13" fill="#142435" />
+          <circle cx={cx} cy="67" r="7" fill="#c4ced3" />
+          <circle cx={cx} cy="67" r="3.5" fill="#506771" />
+        </g>
+      ))}
+      <path d="M54 53H63" stroke="#fff6db" strokeWidth="4" />
+      <text x="164" y="62" fontWeight="900" fill="#fff" fontSize="12">
+        BRT
+      </text>
+    </>
+  );
+}
+
+function RapidFleet(paint) {
+  return (
+    <>
+      <g transform="translate(0 0) scale(.72)">
+        <Mrt {...paint} putrajaya />
+      </g>
+      <g transform="translate(85 12) scale(.75)">
+        <KelanaJaya {...paint} />
+      </g>
+      <g transform="translate(169 23) scale(.74)">
+        <Mrt {...paint} />
+      </g>
+    </>
+  );
+}
+
 const models = {
   ECRL: Ecrl,
   "KTM ETS": Ets,
   "KTM Intercity": Intercity,
-  "Rapid KL": Rapid,
+  "Rapid KL": RapidFleet,
+  KJ: KelanaJaya,
+  PH: Ampang,
+  AG: Ampang,
+  SA: ShahAlam,
+  KGL: Mrt,
+  PYL: (props) => <Mrt {...props} putrajaya />,
+  MR: Monorail,
+  BRT: Sunway,
 };
 export default function RollingStock({ name }) {
   const Model = models[name];
