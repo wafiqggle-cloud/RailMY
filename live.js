@@ -1,7 +1,7 @@
 import bindings from "gtfs-realtime-bindings";
 export const feed =
   "https://api.data.gov.my/gtfs-realtime/vehicle-position/ktmb/";
-export function decode(data, now = Date.now()) {
+export function decode(data, now = Date.now(), maxAge = 180000) {
   const snapshot = bindings.transit_realtime.FeedMessage.decode(
     new Uint8Array(data),
   );
@@ -14,11 +14,22 @@ export function decode(data, now = Date.now()) {
       !id ||
       !at ||
       at > now + 30000 ||
-      now - at > 180000 ||
+      now - at > maxAge ||
       !(lat >= 1 && lat <= 7 && lng >= 99 && lng <= 105)
     )
       return [];
-    return [{ id, lat, lng, at }];
+    return [
+      {
+        id,
+        lat,
+        lng,
+        at,
+        stopId: v.stopId || null,
+        stopStatus: v.currentStatus ?? null,
+        occupancy: v.occupancyStatus ?? null,
+        direction: v.trip?.directionId ?? null,
+      },
+    ];
   });
 }
 let cached;
@@ -36,10 +47,24 @@ export function setup(server) {
         );
         cached = { at: Date.now(), result };
       }
-      res.end(JSON.stringify(decode(await cached.result)));
+      res.end(JSON.stringify(decode(await cached.result, Date.now(), 900000)));
     } catch {
       res.statusCode = 503;
       res.end("[]");
     }
   });
 }
+
+export function freshness(at, now = Date.now()) {
+  if (!at || at > now + 30000 || now - at > 900000) return "UNAVAILABLE";
+  return now - at > 180000 ? "STALE" : "LIVE";
+}
+export const occupancyLabels = [
+  "Empty",
+  "Many seats available",
+  "Few seats available",
+  "Standing room only",
+  "Crushed standing room",
+  "Full",
+  "Not accepting passengers",
+];

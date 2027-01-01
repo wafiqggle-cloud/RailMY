@@ -236,6 +236,7 @@ function Geo({
   focus,
   from,
   to,
+  gps,
 }) {
   const ref = useRef(),
     map = useRef();
@@ -272,20 +273,36 @@ function Geo({
     };
   }, []);
   useEffect(() => {
-    if (trip) return;
+    if (!gps || Date.now() - gps.at > 60000) return;
+    const marker = L.circleMarker(gps.coords, {
+      radius: 7,
+      color: "#fff",
+      weight: 2,
+      fillColor: "#166acf",
+      fillOpacity: 1,
+    })
+      .bindTooltip("Your location")
+      .addTo(map.current);
+    return () => marker.remove();
+  }, [gps]);
+  useEffect(() => {
     const m = map.current,
       live = L.layerGroup().addTo(m);
     let active = true;
+    let busy = false;
     async function refresh() {
+      if (document.hidden || busy) return;
+      busy = true;
       try {
+        const { feed, decode, freshness, occupancyLabels } =
+          await import("./live.js");
         let points;
         try {
-          const { feed, decode } = await import("./live.js");
           const response = await fetch(feed, {
             signal: AbortSignal.timeout(6000),
           });
           if (!response.ok) throw Error();
-          points = decode(await response.arrayBuffer());
+          points = decode(await response.arrayBuffer(), Date.now(), 900000);
         } catch {
           const r = await fetch("/api/positions");
           if (!r.ok) throw Error();
@@ -293,56 +310,90 @@ function Geo({
         }
         if (!active) return;
         live.clearLayers();
-        let count = 0;
-        for (const { id, lat, lng, at } of points) {
-          const trip = T.find(
-            (t) =>
-              t.id &&
-              t.id.replace(/^E[GP]/, "") ===
-                id.split("_jan")[0].split("_").at(-1),
-          );
-          if ((trip && hidden.includes(trip.l)) || Date.now() - at > 180000)
-            continue;
-          const text = document.createElement("span");
-          text.textContent =
-            "KTMB " +
-            id +
-            " · " +
-            new Date(at).toLocaleTimeString("en-GB", {
-              timeZone: "Asia/Kuala_Lumpur",
-            }) +
-            " MYT";
+        let count = 0,
+          stale = 0,
+          latest = 0;
+        for (const {
+          id,
+          lat,
+          lng,
+          at,
+          stopId,
+          stopStatus,
+          occupancy,
+        } of points) {
+          const state = freshness(at);
+          if (state === "UNAVAILABLE") continue;
+          latest = Math.max(latest, at);
+          const candidates = T.filter((t) => t.id === id);
+          const match = candidates.length === 1 ? candidates[0] : null;
+          if (match && hidden.includes(match.l)) continue;
+          const stop = stopId
+            ? Object.entries(S).find(([, s]) => s.ktmbId === stopId)?.[0]
+            : null;
+          const text = document.createElement("div");
+          const details = [
+            state + " · KTMB " + id,
+            match ? "Scheduled direction · " + match.calls.at(-1)[0] : null,
+            stop
+              ? (stopStatus === 1 ? "At · " : "Reported stop · ") + stop
+              : null,
+            "Crowding · " + (occupancyLabels[occupancy] || "UNAVAILABLE"),
+            "Delay · UNAVAILABLE",
+            "Updated " +
+              new Date(at).toLocaleTimeString("en-GB", {
+                timeZone: "Asia/Kuala_Lumpur",
+              }) +
+              " MYT",
+          ];
+          for (const line of details.filter(Boolean)) {
+            const row = document.createElement("div");
+            row.textContent = line;
+            text.append(row);
+          }
           L.marker([lat, lng], {
             icon: L.divIcon({
-              className: "liveTrain",
+              className: "liveTrain " + (state === "STALE" ? "staleTrain" : ""),
               html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="4" y="2" width="16" height="17" rx="4"/><path d="M4 11H20M12 2V11M8 19L5 22M16 19L19 22M7 15H9M15 15H17"/></svg>',
               iconSize: [28, 28],
             }),
           })
-            .bindTooltip(text)
+            .bindPopup(text)
             .addTo(live);
-          count++;
+          if (state === "LIVE") count++;
+          else stale++;
         }
         setStatus(
-          count
-            ? count + " KTMB reports · Last 3 min"
-            : "No recent KTMB positions",
+          latest
+            ? count +
+                " LIVE · " +
+                stale +
+                " STALE · " +
+                new Date(latest).toLocaleTimeString("en-GB", {
+                  timeZone: "Asia/Kuala_Lumpur",
+                }) +
+                " MYT"
+            : "UNAVAILABLE · No recent KTMB positions",
         );
       } catch {
         if (active) {
           live.clearLayers();
-          setStatus("Live feed unavailable");
+          setStatus("UNAVAILABLE · KTMB feed");
         }
+      } finally {
+        busy = false;
       }
     }
     refresh();
-    let timer = setInterval(refresh, 30000);
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
       live.remove();
     };
-  }, [hidden, trip]);
+  }, [hidden]);
   useEffect(() => {
     const m = map.current,
       g = L.layerGroup().addTo(m);
@@ -432,9 +483,7 @@ function Geo({
   return (
     <>
       <div ref={ref} className="geo" />
-      <div className="geoNote">
-        {trip ? "Selected journey" : status} · Approximate tracks
-      </div>
+      <div className="geoNote">{status} · Service alerts UNAVAILABLE</div>
     </>
   );
 }
@@ -507,6 +556,7 @@ export default function MapView({
   bento,
   clearFocus,
   openDiagram,
+  gps,
 }) {
   const { online } = useAppState();
   useEffect(() => {
@@ -666,6 +716,7 @@ export default function MapView({
           />
         ) : mode === 2 ? (
           <Geo
+            gps={gps}
             {...{
               hidden,
               highlight,

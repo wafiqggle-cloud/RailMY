@@ -45,6 +45,8 @@ import "./style.css";
 import "./bento.css";
 import "./motion.css";
 import "./app.css";
+import "./companion.css";
+import Companion, { useCompanion } from "./Companion.jsx";
 import JourneyTickets from "./JourneyTickets";
 import { AppTools } from "./AppTools";
 import { useAppState } from "./appState";
@@ -537,6 +539,7 @@ function stored(key, fallback) {
   }
 }
 function App() {
+  const companion = useCompanion();
   const [temporary, setTemporary] = useState(false);
   const pane = useRef();
   const [station, changeStation] = useState("KL Sentral");
@@ -673,6 +676,13 @@ function App() {
         <LocalClock />
         <AppTools Dialog={Dialog} />
         <button
+          className="appTools railAccount"
+          aria-label="RailMY preferences"
+          onClick={() => companion.open("settings")}
+        >
+          {companion.plus ? "RailMY+" : "Profile"}
+        </button>
+        <button
           className="info"
           aria-label="Data sources"
           onClick={() => open("sources")}
@@ -775,6 +785,16 @@ function App() {
                         active
                         choose={select}
                       />
+                      {journey && (
+                        <button
+                          className="primary"
+                          onClick={() =>
+                            companion.start(journey, date, from, to)
+                          }
+                        >
+                          Track journey{companion.plus ? "" : " · RailMY+"}
+                        </button>
+                      )}
                       {results.length > 1 && (
                         <OtherTrips key={"other" + results.indexOf(journey)}>
                           {[...results]
@@ -812,6 +832,12 @@ function App() {
               ) : (
                 <>
                   <h1>Plan a journey</h1>
+                  <button
+                    className="minor nearbyAction"
+                    onClick={() => companion.open("location")}
+                  >
+                    <MapPin size={16} /> Nearby stations
+                  </button>
                   <div className="fields">
                     {["From", "To"].map((label, i) => (
                       <button
@@ -944,9 +970,34 @@ function App() {
           }}
           journey={tab === 0 ? journey : null}
           {...{ mode, setMode, hidden, focus, pick, from, to }}
+          gps={companion.gps}
           openSearch={() => open(2)}
         />
       </main>
+      <Companion
+        c={companion}
+        Dialog={Dialog}
+        assign={assign}
+        planCommute={(pair, departure, preference) => {
+          const day = today();
+          const list = plan(...pair, day, departure, [], "Any", "Any").sort(
+            (a, b) => compare(a, b, preference),
+          );
+          nav(0);
+          setEnds(pair);
+          setDate(day);
+          setTime(departure);
+          setSeat("Any");
+          setEcrl("Any");
+          setHidden([]);
+          setFocus("");
+          warn("");
+          order(preference);
+          show(list);
+          select(list[0]);
+          setMode(3);
+        }}
+      />
       {typeof modal === "number" && (
         <Find
           which={modal}
@@ -994,6 +1045,24 @@ function App() {
                 min
               </p>
             ))}
+          {!current.future && (
+            <button
+              className="minor"
+              onClick={() => {
+                const favorites = companion.prefs.favorites || [];
+                companion.setPrefs({
+                  ...companion.prefs,
+                  favorites: favorites.includes(focus)
+                    ? favorites.filter((n) => n !== focus)
+                    : [...favorites, focus],
+                });
+              }}
+            >
+              {(companion.prefs.favorites || []).includes(focus)
+                ? "Remove favourite station"
+                : "Save favourite station"}
+            </button>
+          )}
           {!current.future && (
             <details>
               <summary>

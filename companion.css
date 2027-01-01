@@ -1,0 +1,159 @@
+.companion {
+  display: grid;
+  gap: 0.65rem;
+}
+.companion label:not(.inlineOption),
+.travelReport label {
+  display: grid;
+  gap: 0.35rem;
+}
+.companion :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: var(--paper);
+}
+.companion .inlineOption {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 36px;
+}
+.companion .minor {
+  justify-content: flex-start;
+  min-height: 42px;
+}
+.companion .primary {
+  margin: 0;
+}
+.companionRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+.companionRow small {
+  margin: 0;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.comparison section,
+.priceOption {
+  padding: 12px;
+  background: var(--paper);
+  border-radius: 14px;
+}
+.priceOption {
+  display: grid;
+  gap: 0;
+  text-align: left;
+  border: 1px solid var(--border);
+}
+.priceOption[aria-pressed="true"] {
+  border-color: #00746c;
+  box-shadow: 0 0 0 1px #00746c;
+}
+.activeJourney {
+  position: fixed;
+  z-index: 21;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  background: #0a2339;
+  color: white;
+  border-radius: 999px;
+  padding: 12px 18px;
+  box-shadow: 0 5px 25px #0a23394d;
+  width: max-content;
+  max-width: 94vw;
+}
+.activeJourney:hover {
+  color: #ffcb32;
+}
+.nearbyAction {
+  margin: 0 0 12px;
+  min-height: 36px;
+}
+.staleTrain {
+  opacity: 0.58;
+}
+.travelReport {
+  display: grid;
+  gap: 0.55rem;
+}
+html[data-rail-theme="dark"],
+html[data-rail-theme="amoled"] {
+  color-scheme: dark;
+  --paper: #18252d;
+  --muted: #bdd0db;
+  --border: #455762;
+  --ink: #eaf3fa;
+  --accent: #8cd6ff;
+}
+html[data-rail-theme="amoled"] {
+  --paper: #000;
+}
+html:is([data-rail-theme="dark"], [data-rail-theme="amoled"])
+  :is(
+    .inner,
+    .dialog,
+    .bento .inner,
+    .map,
+    .floating,
+    .card,
+    .railTicket,
+    .ticketChoices button
+  ) {
+  background: var(--paper);
+  color: var(--ink);
+}
+html:is([data-rail-theme="dark"], [data-rail-theme="amoled"])
+  :is(header, .brand, .primary) {
+  background: #0a2339;
+  color: #fff;
+}
+html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) main.bento {
+  background: var(--paper);
+}
+@media (max-width: 600px) {
+  header .railAccount {
+    margin-left: auto;
+  }
+  header .localClock {
+    display: none;
+  }
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .travelReport,
+  .travelReport * {
+    visibility: visible;
+  }
+  #root .overlay,
+  #root .dialog {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    display: block;
+    background: white;
+  }
+  .travelReport {
+    position: absolute;
+    inset: 0;
+    padding: 1cm;
+    color: black;
+  }
+  .travelReport .printHide,
+  .travelReport .printHide * {
+    display: none;
+  }
+}
