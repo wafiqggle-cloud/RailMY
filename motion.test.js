@@ -1,0 +1,130 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onControlClick } from "./motion.js";
+import {
+  home,
+  camera,
+  fitView,
+  zoomAt,
+  stations3D,
+  railway,
+} from "./terrain.js";
+import { preview, sampleZoom } from "./viewMotion.js";
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6);
+const context = {
+  beginPath() {},
+  moveTo() {},
+  lineTo() {},
+  arc() {},
+  setLineDash() {},
+  stroke() {},
+  fill() {},
+  measureText(text) {
+    return { width: text.length * 6 };
+  },
+  strokeText() {},
+  fillText() {},
+};
+
+for (const [viewportWidth, viewportHeight, w, h] of [
+  [1024, 660, 635, 474],
+  [1280, 720, 871, 536],
+  [1366, 768, 920, 552],
+  [1440, 900, 974, 667],
+]) {
+  test(
+    "Laptop " +
+      viewportWidth +
+      "×" +
+      viewportHeight +
+      " keeps the map aligned during a drag and zoom",
+    () => {
+      const padding = Math.min(154, Math.round(h * 0.25));
+      const start = fitView(w, h, home, ["KL Sentral"]);
+      const dragged = { ...start, x: start.x + 57, y: start.y + 23 };
+      const anchor = stations3D["KL Sentral"];
+      const [x, y] = camera(w, h, start).project(anchor);
+      const [a, b] = camera(w, h, dragged).project(anchor);
+      const offset = preview(w, h, start, dragged, padding);
+      close(x + offset.x, a);
+      close(y + offset.y, b);
+      const cam = camera(w, h, {
+        ...start,
+        x: start.x + padding,
+        y: start.y + padding,
+      });
+      const [p, q] = cam.project(anchor);
+      close(p - padding, x);
+      close(q - padding, y);
+      const to = zoomAt(w, h, start, 1.35, x, y);
+      const move = { from: start, to, x, y, start: 0, ms: 190 };
+      let last = start.k;
+      for (const t of [0, 16, 58, 131, 187, 191]) {
+        const c = sampleZoom(w, h, move, t);
+        const [i, j] = camera(w, h, c).project(anchor);
+        close(i, x);
+        close(j, y);
+        assert.ok(c.k >= last && c.k <= to.k);
+        last = c.k;
+      }
+      assert.equal(sampleZoom(w, h, move, 200), to);
+      const hits = railway(context, w, h, home);
+      for (const name of ["Kota Bharu", "KL Sentral", "JB Sentral"])
+        assert.ok(
+          hits.labels.some((l) => l.n === name),
+          name,
+        );
+    },
+  );
+}
+test("larger moves and tilt invalidate the buffered terrain", () => {
+  for (const change of [
+    { x: 101 },
+    { y: -130 },
+    { angle: 24 },
+    { k: 1.9 },
+    { tilt: 0 },
+  ]) {
+    assert.equal(preview(800, 500, home, { ...home, ...change }, 100), null);
+  }
+});
+test("motion works for new buttons, cancels on repeat and respects reduced motion", (t) => {
+  const original = globalThis.window;
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  let reduced = false;
+  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
+  const calls = [];
+  const animate = (frames, options) => {
+    const result = {
+      frames,
+      options,
+      cancel() {
+        this.cancelled = true;
+      },
+    };
+    calls.push(result);
+    return result;
+  };
+  const icon = { animate };
+  const control = {
+    matches: (s) => s === "button" || s.includes(".primary"),
+    querySelector: () => icon,
+    animate,
+  };
+  const event = { target: { closest: () => control } };
+  onControlClick(event);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].frames.at(-1).scale, 1);
+  onControlClick(event);
+  assert.ok(calls[0].cancelled && calls[1].cancelled);
+  reduced = true;
+  onControlClick(event);
+  assert.equal(calls.length, 4);
+  reduced = false;
+  control.disabled = true;
+  onControlClick(event);
+  assert.equal(calls.length, 4);
+});

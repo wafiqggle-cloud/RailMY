@@ -1,0 +1,275 @@
+/* Hover, press and release remain local to the control. No looping effects. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --arrive: cubic-bezier(0.16, 1, 0.3, 1);
+    --travel: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  button,
+  .datetime label,
+  .boardTitle label {
+    transition:
+      color 140ms ease-out,
+      background-color 150ms ease-out,
+      border-color 140ms ease-out,
+      opacity 140ms ease-out,
+      translate 190ms var(--arrive),
+      scale 210ms var(--arrive);
+  }
+  button:active:not(:disabled) {
+    scale: 0.96;
+    opacity: 0.9;
+    transition-duration: 75ms;
+  }
+  button:is(
+      .card,
+      .boardRow,
+      .panel > button,
+      .options button,
+      .fields button:not(.swap)
+    ):active {
+    scale: 0.985;
+  }
+  button:is(.swap, .square, .orbit button):active {
+    scale: 0.91;
+  }
+  .node circle,
+  .nationalStop circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      fill 140ms ease,
+      scale 185ms var(--arrive);
+  }
+  .node:is(:hover, :focus-visible) circle,
+  .nationalStop:is(:hover, :focus-visible) circle {
+    scale: 1.15;
+  }
+  .switch {
+    transition: background-color 160ms ease-out;
+  }
+  .switch:before {
+    transition: translate 230ms var(--travel);
+  }
+  .switch.active:before {
+    margin-left: 0;
+    translate: 14px 0;
+  }
+  .legend svg,
+  .boardTitle label svg,
+  .datetime label svg:last-of-type {
+    transition: rotate 240ms var(--arrive);
+  }
+  .legend[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+  .dialog {
+    animation: dialog-in 245ms var(--arrive);
+  }
+  .panel,
+  .calls,
+  .steps,
+  .selected {
+    animation: reveal 210ms var(--arrive);
+  }
+  .panel.left,
+  .selected {
+    --enter: 5px;
+  }
+  .panel.right,
+  .calls,
+  .steps {
+    --enter: -5px;
+  }
+  .modes .on,
+  nav button.active {
+    animation: select-tab 200ms var(--arrive);
+  }
+  .railTiles button[aria-pressed="true"] > svg:first-of-type {
+    animation: check-in 260ms var(--arrive);
+  }
+  .boardRow time,
+  .boardRow span,
+  .brand img,
+  .primary svg,
+  .options button > svg,
+  .panel button > b,
+  .minor > svg,
+  .fields .start,
+  .fields .pin,
+  .railTiles button > svg:first-of-type,
+  .square svg,
+  .info svg {
+    transition:
+      translate 210ms var(--arrive),
+      scale 200ms var(--arrive),
+      rotate 210ms var(--arrive);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(
+        .primary,
+        .stationActions button,
+        .railTiles button,
+        .square.floating,
+        .layer,
+        .legend,
+        .swap,
+        .minor,
+        .dialog button[aria-label="Close"],
+        .saved button[title]
+      ):hover:not(:active) {
+      translate: 0 -2px;
+    }
+    .brand:hover img,
+    .boardRow:hover span,
+    .options button:hover > svg,
+    .panel button:hover > b {
+      translate: 3px 0;
+    }
+    .boardRow:hover time {
+      translate: 1px 0;
+    }
+    .primary:hover svg {
+      translate: -2px -1px;
+      scale: 1.08;
+    }
+    .fields button:hover :is(.start, .pin),
+    .square:hover svg,
+    .info:hover svg {
+      scale: 1.12;
+    }
+    .railTiles button[aria-pressed="false"]:hover > svg:first-of-type {
+      translate: 2px -2px;
+    }
+    .minor:hover .lucide-arrow-left {
+      translate: -3px 0;
+    }
+    .panel button:hover,
+    .options button:hover,
+    .saved button:hover,
+    .card:hover {
+      background-color: #e8f2f875;
+    }
+    .boardRow:not(.col):hover {
+      background-color: #ffffff0b;
+    }
+    .orbit button:hover,
+    .zoom .square:hover {
+      scale: 1.04;
+    }
+    .orbit button:active,
+    .zoom .square:active {
+      scale: 0.91;
+    }
+  }
+}
+@keyframes check-in {
+  from {
+    scale: 0.7;
+    opacity: 0.35;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0.45;
+    translate: 0 var(--enter, 4px);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0.3;
+    scale: 0.985;
+    translate: 0 7px;
+  }
+}
+@keyframes select-tab {
+  from {
+    opacity: 0.76;
+    translate: 0 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routepath {
+    animation: none;
+  }
+}
+/* Preserve room for map controls and train cards on short laptop viewports. */
+@media (min-width: 781px) and (max-height: 750px) {
+  header {
+    height: 58px;
+  }
+  main {
+    height: calc(100dvh - 58px);
+    padding: 12px;
+    gap: 12px;
+  }
+  .bento .inner,
+  .bento .departures {
+    padding: 14px 18px;
+  }
+  .bento h1 {
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+  .bento .fields > button:not(.swap) {
+    height: 57px;
+  }
+  .bento .datetime {
+    margin: 10px 0;
+  }
+  .bento .datetime label {
+    height: 40px;
+  }
+  .bento .primary {
+    height: 44px;
+  }
+  .bento .boardTitle {
+    margin-bottom: 4px;
+  }
+  .bento .boardRow:not(.col) {
+    min-height: 32px;
+  }
+  .bento .boardRow.col {
+    min-height: 25px;
+  }
+  .railTiles {
+    gap: 10px;
+  }
+  .railTiles button {
+    height: 90px;
+    padding-top: 9px;
+  }
+  .railTiles strong {
+    font-size: 14px;
+  }
+  .bento:has(.railTiles) {
+    grid-template-rows: minmax(326px, 1fr) auto;
+    overflow: auto;
+  }
+}
+@media (min-width: 781px) and (max-width: 1120px) {
+  .railTiles button {
+    padding-inline: 10px;
+  }
+  .railTiles strong {
+    font-size: 13px;
+  }
+  .railTiles small {
+    font-size: 11px;
+  }
+  .railTiles button > svg:first-of-type {
+    display: none;
+  }
+}
+.drawingStatus {
+  position: absolute;
+  inset: 40% 10%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.drawingStatus button {
+  padding: 12px 18px;
+  background: var(--paper);
+  color: var(--accent);
+  border-radius: var(--pill);
+}
