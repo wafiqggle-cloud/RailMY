@@ -1,3 +1,4 @@
+import { useMapSize } from "./useMapSize.js";
 import { useRetained, useModeMotion } from "./Motion.jsx";
 import { useAppState } from "./appState.js";
 import { journeyMap, mainStop, location } from "./tripMap.js";
@@ -249,7 +250,7 @@ function Geo({
   );
   const bounds = useRef();
   bounds.current = trip?.bounds.map(location).filter(Boolean);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const m = (map.current = L.map(ref.current, {
       zoomControl: false,
       preferCanvas: true,
@@ -552,7 +553,7 @@ function JourneyStroke({ leg, group, mode, points }) {
 const modeOrder = [3, 0, 1, 2];
 const labels = ["Diagram", "Klang Valley", "Geographic", "Malaysia 3D"];
 export default function MapView({
-  mode,
+  mode: requestedMode,
   setMode,
   hidden,
   setHidden,
@@ -568,9 +569,17 @@ export default function MapView({
   gps,
 }) {
   const { online } = useAppState();
+  // Keep the previous map visible until the lazily loaded SVG can paint.
+  const [alignment, retry] = useAlignment(requestedMode);
+  const lastMap = useRef(3);
+  const pending = requestedMode < 2 && alignment !== "ready";
+  const mode = pending ? lastMap.current : requestedMode;
+  useLayoutEffect(() => {
+    if (!pending) lastMap.current = mode;
+  }, [pending, mode]);
   useEffect(() => {
-    if (!online && mode === 2) setMode(3);
-  }, [online, mode, setMode]);
+    if (!online && requestedMode === 2) setMode(3);
+  }, [online, requestedMode, setMode]);
   const svg = useRef(),
     group = useRef(),
     controls = useRef(),
@@ -597,7 +606,6 @@ export default function MapView({
     () => (line ? [line] : routeGroup || journey?.path.map((p) => p.l) || []),
     [line, journey, routeGroup],
   );
-  const [alignment, retry] = useAlignment(mode);
   const points = mode === 1 ? kl : national;
   const markerNames = [
     points[from] ? from : journey?.access.n,
@@ -605,14 +613,7 @@ export default function MapView({
     focus,
     ...(journey?.path.slice(1).map((p) => p.from) || []),
   ];
-  const [size, resize] = useState([0, 0]);
-  useEffect(() => {
-    let observer = new ResizeObserver(([e]) =>
-      resize([e.contentRect.width, e.contentRect.height]),
-    );
-    observer.observe(outer.current);
-    return () => observer.disconnect();
-  }, []);
+  const size = useMapSize(outer);
   useEffect(() => {
     const esc = (e) => {
       if (e.key === "Escape") {
@@ -625,7 +626,7 @@ export default function MapView({
     return () => window.removeEventListener("keydown", esc);
   }, []);
   useLayoutEffect(() => {
-    if (mode >= 2) return;
+    if (mode >= 2 || !size[0] || !size[1]) return;
     const [w, h] = size;
     const root = select(svg.current);
     const z = zoom()
@@ -660,10 +661,16 @@ export default function MapView({
       root.interrupt().on(".zoom", null);
     };
   }, [mode, size]);
-  useEffect(() => {
-    if (mode >= 2) return;
+  const diagram = useRef();
+  useLayoutEffect(() => {
+    // A resize or a new diagram needs its final framing before the first
+    // paint. Only animate a new selection on an already visible diagram.
+    const animate =
+      diagram.current?.mode === mode && diagram.current?.size === size;
+    diagram.current = { mode, size };
+    if (mode >= 2 || !size[0] || !size[1]) return;
     if (points[focus])
-      controls.current.move(...points[focus], mode === 1 ? 2.65 : 2);
+      controls.current.move(...points[focus], mode === 1 ? 2.65 : 2, animate);
     else if (journey) {
       const arr = journey.path
         .flatMap((p) => legPath(p))
@@ -680,6 +687,7 @@ export default function MapView({
           (size[0] - 80) / (Math.max(...x) - Math.min(...x) + 60),
           (size[1] - 120) / (Math.max(...y) - Math.min(...y) + 65),
         ),
+        animate,
       );
     }
   }, [journey, mode, focus, size]);
@@ -700,7 +708,7 @@ export default function MapView({
     );
   };
   const shownPanel = useRetained(panel);
-  const modes = useModeMotion(mode);
+  const modes = useModeMotion(requestedMode);
   const panelButton = (p) => panelSet(panel === p ? "" : p);
   return (
     <>
@@ -867,7 +875,7 @@ export default function MapView({
             </g>
           </svg>
         )}
-        {mode < 2 && alignment !== "ready" && (
+        {pending && (
           <div role="status" className="drawingStatus">
             {alignment === "error" ? (
               <button onClick={retry}>Retry loading diagram</button>
@@ -888,8 +896,8 @@ export default function MapView({
                     ? "Geographic map needs internet"
                     : undefined
                 }
-                aria-pressed={mode === i}
-                className={mode === i ? "on" : ""}
+                aria-pressed={requestedMode === i}
+                className={requestedMode === i ? "on" : ""}
                 onClick={() => {
                   onLine("");
                   panelSet("");

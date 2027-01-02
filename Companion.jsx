@@ -120,7 +120,7 @@ export function useCompanion() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [tracking?.status]);
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     document.documentElement.dataset.railTheme = prefs.theme;
   }, [prefs.theme]);
   function readPosition(p) {

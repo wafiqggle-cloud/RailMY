@@ -108,7 +108,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Start only when the dashboard or Rapid KL picker becomes visible. */
-  #root:not(:has(.arrival[open]))
+  #root:not(:has(.arrival[open]:not([data-leaving])))
     .railTiles
     button[aria-pressed="false"]:not([data-waiting])
     .stockRun,

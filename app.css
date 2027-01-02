@@ -57,7 +57,7 @@ header .appTools.attention {
   margin: 0;
   border: 0;
   color: var(--ink);
-  background: #fff;
+  background: var(--launch, #fff);
   overflow: hidden;
 }
 .arrival[open] {
@@ -65,7 +65,17 @@ header .appTools.attention {
   place-items: center;
 }
 .arrival::backdrop {
-  background: white;
+  background: transparent;
+}
+html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) .arrivalArt {
+  & #rail,
+  & #runningGear {
+    fill: #9ebed8;
+  }
+  & #shell > path:first-child {
+    stroke: #9ebed8;
+    stroke-width: 4px;
+  }
 }
 .arrivalArt {
   width: min(95vw, 850px, 120dvh);
@@ -95,16 +105,6 @@ header .appTools.attention {
 }
 .arrivalActions button:focus:not(:focus-visible) {
   outline: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .arrival[open] {
-    animation: depart 170ms ease-in 2.43s forwards;
-  }
-  @keyframes depart {
-    to {
-      opacity: 0;
-    }
-  }
 }
 @media (max-width: 1150px) {
   header {

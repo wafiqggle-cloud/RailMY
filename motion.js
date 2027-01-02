@@ -128,6 +128,9 @@ export const reducedMotion = () =>
 export function dismissDialog(dialog, close) {
   if (!dialog?.open || dialog.dataset.closing) return;
   if (reducedMotion() || !dialog.animate) return close();
+  // A quick dismissal can interrupt the entrance. Continue from its
+  // visible pose instead of jumping briefly to the fully open state.
+  const start = dialog.ownerDocument?.defaultView.getComputedStyle(dialog);
   dialog.dataset.closing = "true";
   const mobile =
     dialog.classList.contains("dialog") &&
@@ -135,14 +138,23 @@ export function dismissDialog(dialog, close) {
   const end = mobile ? "translateY(28px)" : "translateY(6px) scale(.986)";
   const exit = dialog.animate(
     [
-      { opacity: 1, transform: "none" },
+      { opacity: start?.opacity ?? 1, transform: start?.transform ?? "none" },
       { opacity: 0, transform: end },
     ],
-    { duration: 145, easing: "cubic-bezier(.35,0,.7,.45)" },
+    { duration: 145, easing: "cubic-bezier(.35,0,.7,.45)", fill: "forwards" },
   );
   function done() {
-    delete dialog.dataset.closing;
+    exit.onfinish = exit.oncancel = null;
+    const release = () => {
+      delete dialog.dataset.closing;
+      exit.cancel?.();
+    };
     if (dialog.isConnected && dialog.open) close();
+    // React may commit the close after this frame. Hold the exit until
+    // the native dialog actually closes, then reset for Rapid KL reuse.
+    if (dialog.isConnected && dialog.open)
+      dialog.addEventListener("close", release, { once: true });
+    else release();
   }
   exit.onfinish = exit.oncancel = done;
 }

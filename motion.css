@@ -83,7 +83,7 @@
     animation: backdrop-in 180ms ease-out;
   }
   :is(.dialog, .fleetPicker)[data-closing]::backdrop {
-    animation: backdrop-in 145ms ease-in reverse both;
+    animation: backdrop-out 145ms ease-in both;
   }
   @media (max-width: 780px) {
     .dialog[open] {
@@ -94,7 +94,6 @@
   .selected {
     animation: select-tab 200ms var(--arrive);
   }
-  .ticketBody,
   .timingAdvice,
   .activeJourney {
     animation: reveal 360ms var(--arrive);
@@ -118,8 +117,7 @@
   .panel.left {
     --enter: 5px;
   }
-  .panel.right,
-  .ticketBody {
+  .panel.right {
     --enter: -8px;
   }
   .ticketChoices button[aria-pressed="true"],
@@ -282,7 +280,11 @@
 }
 .drawingStatus {
   position: absolute;
-  inset: 40% 10%;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  border-radius: var(--control);
+  padding: 8px 12px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -319,6 +321,11 @@
   from {
     opacity: 0;
     transform: translateY(36px);
+  }
+}
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
   }
 }
 @keyframes backdrop-in {
@@ -549,12 +556,11 @@
     background: radial-gradient(circle, #ffffffc4, transparent 58%);
     animation: touch-light 700ms ease-out both;
   }
-  /* The splash is a portal. Start the cards as soon as the splash leaves,
-     including when the passenger chooses Skip intro. */
-  #root:not(:has(.arrival[open])) > header {
+  /* Start the dashboard underneath the fading intro, including on skip. */
+  #root:not(:has(.arrival[open]:not([data-leaving]))) > header {
     animation: dock-arrive 550ms var(--arrive) backwards;
   }
-  #root:not(:has(.arrival[open]))
+  #root:not(:has(.arrival[open]:not([data-leaving])))
     :is(
       .bento .inner,
       .bento .departures,
@@ -619,9 +625,6 @@
   .panel:not([inert]) > button:nth-of-type(n + 4) {
     animation-delay: 150ms;
   }
-  .wide .map:not(.full) {
-    animation: map-arrive 380ms var(--arrive);
-  }
 }
 @keyframes impact {
   from {
@@ -663,10 +666,5 @@
   from {
     opacity: 0;
     transform: translateY(14px);
-  }
-}
-@keyframes map-arrive {
-  from {
-    opacity: 0;
   }
 }

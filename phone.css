@@ -37,7 +37,7 @@
     padding-inline: 7px;
   }
   /* Keep the tab bar out of the header's animated transform context. */
-  #root:not(:has(.arrival[open])) > header {
+  #root:not(:has(.arrival[open]:not([data-leaving]))) > header {
     animation: none;
   }
   header nav {

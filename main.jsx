@@ -209,6 +209,10 @@ function TimingAdvice({ journey, date, minute, refresh, results, choose }) {
 function Departures({ date, time, station, change, hidden }) {
   const [detail, expand] = useState(null);
   const [expanded, more] = useState(false);
+  React.useLayoutEffect(() => {
+    expand(null);
+    more(false);
+  }, [station, date]);
   // Fit the board beside the map on laptops without hiding later services.
   const boardSize = () =>
     window.innerWidth <= 780 || window.innerHeight >= 844
@@ -323,7 +327,7 @@ function Dialog({ title, close, children }) {
   const ref = useRef(null);
   const dismiss = () => dismissDialog(ref.current, close);
   // Safari reduces the visual viewport, not the layout viewport, for the keyboard.
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     const sheet = ref.current;
     const viewport = window.visualViewport;
     if (!viewport || !sheet.querySelector(".query")) return;
@@ -392,6 +396,10 @@ function Find({ choose, which, close }) {
     [message, msg] = useState(""),
     [addresses, update] = useState([]);
   const results = stationSearch(q);
+  const options = useRef(null);
+  React.useLayoutEffect(() => {
+    options.current.scrollTop = 0;
+  }, [q]);
   const request = useRef(null);
   useEffect(
     () => () => {
@@ -479,7 +487,7 @@ function Find({ choose, which, close }) {
         )}
       </div>
       {!q && <small className="suggested">Popular stations and places</small>}
-      <div className="options" key={q}>
+      <div className="options" ref={options}>
         {!addresses.length && !results.length && !message && (
           <p role="status">No matching station or place</p>
         )}
@@ -520,9 +528,21 @@ function Find({ choose, which, close }) {
     </Dialog>
   );
 }
-function Card({ j, active, choose, from, to, date, seat, children }) {
+function Card({
+  j,
+  active,
+  choose,
+  from,
+  to,
+  date,
+  seat,
+  children,
+  routeIndex,
+}) {
   const { online } = useAppState();
-  const [more, set] = useState(false);
+  const [expandedFor, setExpandedFor] = useState(null);
+  const more = expandedFor === j;
+  if (expandedFor && !more) setExpandedFor(null);
   const reboard = j.path.find((p) => p.reboard);
   const access = (p, n) =>
     p.mode && (
@@ -551,7 +571,7 @@ function Card({ j, active, choose, from, to, date, seat, children }) {
         aria-expanded={active ? more : undefined}
         onClick={() => {
           choose(j);
-          if (active) set(!more);
+          if (active) setExpandedFor(more ? null : j);
         }}
       >
         <div className="tripClock">
@@ -616,7 +636,7 @@ function Card({ j, active, choose, from, to, date, seat, children }) {
           <ChevronDown size={16} />
         </div>
       </button>
-      <Fold open={more}>
+      <Fold key={"steps-" + routeIndex} open={more}>
         {() => (
           <div className="steps">
             {access(j.access, from)}
@@ -677,7 +697,13 @@ function Card({ j, active, choose, from, to, date, seat, children }) {
       </Fold>
       {children}
       {active && j.path.length > 0 && (
-        <JourneyTickets path={j.path} date={date} seat={seat} online={online} />
+        <JourneyTickets
+          key={routeIndex}
+          path={j.path}
+          date={date}
+          seat={seat}
+          online={online}
+        />
       )}
     </article>
   );
@@ -736,7 +762,7 @@ function App() {
     [priority, setPriority] = useState(filters[0]),
     [sort, order] = useState(filters[0]),
     [saved, save] = useState(() => stored("railmy", []).filter(validTrip));
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (pane.current) {
       pane.current.scrollTop = 0;
       pane.current.parentElement.scrollTop = 0;
@@ -1026,8 +1052,8 @@ function App() {
                         refresh={() => search(ends, true)}
                       />
                       <Card
-                        key={results.indexOf(journey)}
                         j={journey}
+                        routeIndex={results.indexOf(journey)}
                         {...{ from, to, date, seat }}
                         active
                         choose={select}
@@ -1254,7 +1280,6 @@ function App() {
             </div>
             {tab === 0 && !results && (
               <Departures
-                key={station + date}
                 {...{ date, time, station, hidden }}
                 change={changeStation}
               />

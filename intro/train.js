@@ -110,10 +110,13 @@ export function createScene(root) {
     for (const p of puffs) {
       const u = progress(t, p.birth, p.birth + p.life);
       if (u === 0 || u === 1) {
+        if (p.hidden) continue;
+        p.hidden = true;
         p.el.setAttribute("transform", "translate(100 490) scale(0)");
         p.el.setAttribute("opacity", 0);
         continue;
       }
+      p.hidden = false;
       const x = p.x - p.side * (1 - (1 - u) ** 2);
       const y = p.y - p.rise * (u * 0.46 + u * u * 0.54);
       const size = p.size * (0.075 + 1.08 * (1 - (1 - u) ** 2));

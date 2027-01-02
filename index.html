@@ -3,6 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <script>
+      // Match the first paint to the user's theme while the app bundle loads.
+      try {
+        const theme = JSON.parse(localStorage.getItem("railmy.preferences.v1"))?.theme;
+        if (theme === "dark" || theme === "amoled")
+          document.documentElement.dataset.railTheme = theme;
+      } catch {}
+    </script>
+    <style>
+      html { --launch: #fff; }
+      html[data-rail-theme="dark"] { --launch: #101e2b; }
+      html[data-rail-theme="amoled"] { --launch: #000; }
+      html:has(#root:empty) { background: var(--launch); }
+      #root:empty { min-height: 100dvh; background: var(--launch); }
+    </style>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <meta name="application-name" content="RailMY" />

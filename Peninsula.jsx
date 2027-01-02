@@ -350,8 +350,11 @@ export default function Peninsula(props) {
     for (const [event, fn] of Object.entries(handlers))
       el.addEventListener(event, fn, { passive: false });
     document.fonts?.ready.then(() => update(false));
-    if (restored) update();
-    else fit();
+    // Setting canvas dimensions clears the bitmap. Replace it in this
+    // layout pass, never leave a transparent frame until the next RAF.
+    if (!restored) fit();
+    cancelAnimationFrame(frame);
+    draw(performance.now());
     return () => {
       previous.current = { w, h, c };
       closed = true;

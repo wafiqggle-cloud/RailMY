@@ -1,3 +1,4 @@
+import { useMapSize } from "./useMapSize.js";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LocateFixed, Scan, Plus, Minus, Navigation } from "lucide-react";
 import Peninsula from "./Peninsula.jsx";
@@ -14,24 +15,10 @@ export function JourneyTerrain({
 }) {
   const container = useRef(null);
   const controls = useRef(null);
-  const [size, setSize] = useState([0, 0]);
+  const size = useMapSize(container);
   const [station, pick] = useState("");
   const [follow, setFollow] = useState(true);
   const following = useRef(false);
-
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(
-      ([
-        {
-          contentRect: { width, height },
-        },
-      ]) => {
-        setSize([Math.round(width), Math.round(height)]);
-      },
-    );
-    observer.observe(container.current);
-    return () => observer.disconnect();
-  }, []);
 
   useLayoutEffect(() => {
     if (follow && fix && size[0] && size[1]) {
