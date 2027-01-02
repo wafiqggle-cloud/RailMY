@@ -50,3 +50,38 @@ export function useTabMotion(tab) {
   }, [tab]);
   return ref;
 }
+
+// Clip a contrasting copy of the labels to the moving background, so the
+// text stays readable even when the selection passes over another mode.
+export function useModeMotion(mode) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const group = ref.current;
+    const pill = group.querySelector(".modePill");
+    const buttons = [...group.querySelectorAll("button")];
+    const update = () => {
+      const active = group.querySelector(".on");
+      if (!active?.offsetWidth) return;
+      const left = active.offsetLeft;
+      const top = active.offsetTop;
+      const right = group.clientWidth - left - active.offsetWidth;
+      const bottom = group.clientHeight - top - active.offsetHeight;
+      const boxes = buttons.map((b) => ({
+        left: b.offsetLeft + "px",
+        top: b.offsetTop + "px",
+        width: b.offsetWidth + "px",
+        height: b.offsetHeight + "px",
+        fontSize: getComputedStyle(b).fontSize,
+      }));
+      boxes.forEach((box, i) => Object.assign(pill.children[i].style, box));
+      pill.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round 8px)`;
+      group.dataset.ready = "";
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(group);
+    buttons.forEach((b) => observer.observe(b));
+    return () => observer.disconnect();
+  }, [mode]);
+  return ref;
+}

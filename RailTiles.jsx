@@ -138,7 +138,7 @@ export default function RailTiles({ active, choose }) {
                 {service.future ? " + " + service.future + " future" : ""}
               </small>
               {selected ? <Check /> : <ArrowUpRight />}
-              <RollingStock name={route?.ids[0] || name} />
+              <RollingStock moving name={route?.ids[0] || name} />
             </button>
           );
         })}

@@ -19,9 +19,6 @@ function Paint({ id, stops, horizontal = false }) {
 function Chassis({ axles }) {
   return (
     <>
-      <path d="M2 78H362" stroke="#425569" strokeWidth="2" />
-      <path d="M8 81H362" stroke="#425569" opacity=".23" strokeWidth="3" />
-      <path d="M25 76H360" stroke="#192a3a" strokeWidth="3" opacity=".25" />
       <path d="M47 59H360V69H51Z" fill="#1e2a38" />
       {axles.map((x) => (
         <g key={x} transform={`translate(${x} 0)`}>
@@ -64,7 +61,28 @@ function Windows({ xs, glass, y = 30, w = 16, h = 13 }) {
 }
 
 // Blue floral ribbon and cab based on the exterior shown at ecrl.com.my.
-function Ecrl({ metal, glass, skirt, id }) {
+function EcrlLogo() {
+  return (
+    <>
+      <g fill="#0754b7" transform="translate(155 52)">
+        {[0, 45, 90, 135].map((a) => (
+          <path
+            key={a}
+            d="M0-7V7"
+            stroke="#0754b7"
+            strokeWidth="2.8"
+            transform={`rotate(${a})`}
+          />
+        ))}
+        <text x="10" y="5" fontWeight="900" fontSize="14" letterSpacing=".1">
+          ECRL
+        </text>
+      </g>
+    </>
+  );
+}
+
+function Ecrl({ moving, metal, glass, skirt, id }) {
   const ribbon =
     "M49 62C95 49 105 19 157 20C206 20 223 50 260 48V55C216 56 194 33 158 37C116 40 110 65 49 62Z";
   return (
@@ -190,20 +208,7 @@ function Ecrl({ metal, glass, skirt, id }) {
         fill="none"
       />
       <rect x="119" y="24" width="11" height="13" rx="2" fill={glass} />
-      <g fill="#0754b7" transform="translate(155 52)">
-        {[0, 45, 90, 135].map((a) => (
-          <path
-            key={a}
-            d="M0-7V7"
-            stroke="#0754b7"
-            strokeWidth="2.8"
-            transform={`rotate(${a})`}
-          />
-        ))}
-        <text x="10" y="5" fontWeight="900" fontSize="14" letterSpacing=".1">
-          ECRL
-        </text>
-      </g>
+      {!moving && <EcrlLogo />}
       <path d="M266 27H363V48H266ZM266 51H363V55H266Z" fill="#062972" />
       <Windows xs={[275, 297, 319, 341]} glass={glass} w={18} y={30} h={15} />
       <path
@@ -215,11 +220,29 @@ function Ecrl({ metal, glass, skirt, id }) {
   );
 }
 
-function Ets({ metal, glass, skirt }) {
+function EtsLogo() {
+  return (
+    <>
+      <text
+        x="125"
+        y="61"
+        fill="#053d79"
+        fontSize="11"
+        fontWeight="900"
+        fontStyle="italic"
+      >
+        ETS
+      </text>
+      <path d="M120 57H106L118 60ZM122 55H103L116 53Z" fill="#df2335" />
+    </>
+  );
+}
+
+function Ets({ moving, metal, glass, skirt }) {
   return (
     <>
       <Chassis axles={[67, 88, 210, 231, 275, 296]} />
-      <Pantograph x={272} paint="#48596c" />
+      {!moving && <Pantograph x={272} paint="#48596c" />}
       <path
         fill="#788797"
         d="M60 14L70 8H114L121 14M154 14L162 9H218L229 14M311 14L320 9H352L361 14"
@@ -275,17 +298,7 @@ function Ets({ metal, glass, skirt }) {
           <rect x={x + 3} y="26" width="11" height="15" rx="2" fill={glass} />
         </g>
       ))}
-      <text
-        x="125"
-        y="61"
-        fill="#053d79"
-        fontSize="11"
-        fontWeight="900"
-        fontStyle="italic"
-      >
-        ETS
-      </text>
-      <path d="M120 57H106L118 60ZM122 55H103L116 53Z" fill="#df2335" />
+      {!moving && <EtsLogo />}
     </>
   );
 }
@@ -624,8 +637,6 @@ function ShahAlam({ metal, glass, skirt }) {
 function Monorail({ metal, glass, skirt }) {
   return (
     <>
-      <path d="M0 65H360V80H0Z" fill="#9daab3" />
-      <path d="M0 68H360M0 80H360" stroke="#536475" strokeWidth="2" />
       <path fill="#21384b" d="M34 53H360V69H63Z" />
       <path
         fill={skirt}
@@ -673,7 +684,6 @@ function Monorail({ metal, glass, skirt }) {
 function Sunway({ glass }) {
   return (
     <>
-      <path d="M1 81H360" stroke="#647689" strokeWidth="3" />
       <path
         d="M53 68V21Q53 8 68 8H305Q315 8 315 18V71H54Z"
         fill="#fff"
@@ -722,27 +732,10 @@ function Sunway({ glass }) {
   );
 }
 
-function RapidFleet(paint) {
-  return (
-    <>
-      <g transform="translate(0 0) scale(.72)">
-        <Mrt {...paint} putrajaya />
-      </g>
-      <g transform="translate(85 12) scale(.75)">
-        <KelanaJaya {...paint} />
-      </g>
-      <g transform="translate(169 23) scale(.74)">
-        <Mrt {...paint} />
-      </g>
-    </>
-  );
-}
-
 const models = {
   ECRL: Ecrl,
   "KTM ETS": Ets,
   "KTM Intercity": Intercity,
-  "Rapid KL": RapidFleet,
   KJ: KelanaJaya,
   PH: Ampang,
   AG: Ampang,
@@ -752,14 +745,157 @@ const models = {
   MR: Monorail,
   BRT: Sunway,
 };
-export default function RollingStock({ name }) {
+// Coordinates in each illustration: middle of the gangway, then a seam
+// between windows. Reflect that half-car to close the body on the far end.
+const formations = {
+  ECRL: [263, 339, 4, 12, EcrlLogo],
+  "KTM ETS": [253, 332, 4, 11, EtsLogo],
+  "KTM Intercity": [241, 339, 5, 15],
+  KJ: [209, 288, 2, 9],
+  AG: [182, 273, 4, 12],
+  PH: [182, 273, 4, 12],
+  SA: [209, 292, 1, 8],
+  KGL: [211, 296, 2, 9.5],
+  PYL: [211, 296, 2, 10.5],
+  MR: [175, 270, 2, 10],
+};
+
+function Guideway({ name, offset = 0 }) {
+  if (name === "BRT")
+    return <path d="M0 81H1200" stroke="#647689" strokeWidth="3" />;
+  if (name === "MR")
+    return (
+      <>
+        <path d="M0 65H1200V80H0Z" fill="#9daab3" />
+        <path d="M0 68H1200M0 80H1200" stroke="#536475" strokeWidth="2" />
+      </>
+    );
+  return (
+    <>
+      <path d={`M${-offset} 78H1200`} stroke="#425569" strokeWidth="2" />
+      <path
+        d={`M${-offset} 81H1200`}
+        stroke="#425569"
+        opacity=".23"
+        strokeWidth="3"
+      />
+    </>
+  );
+}
+
+function Formation({ name, paint, moving, offset = 0 }) {
   const Model = models[name];
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!moving)
+    return (
+      <>
+        <Guideway name={name} />
+        <Model {...paint} />
+      </>
+    );
+  const [joint, middle, count, duration, Logo] = formations[name] || [
+    0, 0, 0, 6,
+  ];
+  const car = 2 * (middle - joint);
+  const tail = joint + count * car;
+  const loco = name === "KTM Intercity";
+  const length = name === "BRT" ? 316 : loco ? tail : tail + joint;
+  const pitch = length + Math.max(94, offset);
+  const drawing = "#" + id + "drawing";
+  return (
+    <>
+      <Guideway name={name} offset={offset} />
+      <defs>
+        <g id={id + "drawing"}>
+          <Model {...paint} moving />
+        </g>
+        {count > 0 && (
+          <>
+            <clipPath id={id + "front"}>
+              <rect width={joint + 0.5} height="84" />
+            </clipPath>
+            <clipPath id={id + "half"}>
+              <rect x={joint} width={car / 2 + 0.5} height="84" />
+            </clipPath>
+            <g id={id + "cab"}>
+              <use href={drawing} clipPath={`url(#${id}front)`} />
+            </g>
+            <g id={id + "coach"}>
+              <use href={drawing} clipPath={`url(#${id}half)`} />
+              <use
+                href={drawing}
+                transform={`translate(${2 * middle} 0) scale(-1 1)`}
+                clipPath={`url(#${id}half)`}
+              />
+            </g>
+          </>
+        )}
+        <g id={id + "train"}>
+          {count ? (
+            <>
+              <use href={"#" + id + "cab"} />
+              {Logo && <Logo />}
+              {Array.from({ length: count }, (_, i) => (
+                <use key={i} href={"#" + id + "coach"} x={i * car} />
+              ))}
+              {name === "KTM ETS" && (
+                <>
+                  <Pantograph x={272} paint="#48596c" />
+                  <Pantograph x={tail - 59} paint="#48596c" />
+                </>
+              )}
+              {loco ? (
+                <path
+                  d={`M${tail - 6} 48v6`}
+                  stroke="#e32230"
+                  strokeWidth="4"
+                />
+              ) : (
+                <>
+                  <use
+                    href={"#" + id + "cab"}
+                    transform={`translate(${length} 0) scale(-1 1)`}
+                  />
+                  {Logo && (
+                    <g
+                      transform={`translate(${length - (name === "ECRL" ? 348 : 251)} 0)`}
+                    >
+                      <Logo />
+                    </g>
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <use href={drawing} />
+          )}
+        </g>
+      </defs>
+      <g
+        className="stockRun"
+        style={{ "--pitch": -pitch + "px", "--cycle": duration + "s" }}
+      >
+        <use href={"#" + id + "train"} />
+        <use href={"#" + id + "train"} x={pitch} />
+        {pitch < 650 && <use href={"#" + id + "train"} x={2 * pitch} />}
+      </g>
+    </>
+  );
+}
+
+export default function RollingStock({ name, moving = false }) {
+  const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const paint = {
+    id,
+    metal: `url(#${id}metal)`,
+    glass: `url(#${id}glass)`,
+    skirt: `url(#${id}skirt)`,
+  };
   return (
     <svg
       className="stock"
       viewBox="0 0 360 84"
-      preserveAspectRatio="xMaxYMax meet"
+      preserveAspectRatio={moving ? "xMinYMax meet" : "xMaxYMax meet"}
       aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
       fontFamily="Arial, sans-serif"
@@ -793,12 +929,21 @@ export default function RollingStock({ name }) {
           ]}
         />
       </defs>
-      <Model
-        id={id}
-        metal={`url(#${id}metal)`}
-        glass={`url(#${id}glass)`}
-        skirt={`url(#${id}skirt)`}
-      />
+      {name === "Rapid KL" ? (
+        <>
+          <g transform="scale(.72)">
+            <Formation name="PYL" paint={paint} moving={moving} />
+          </g>
+          <g transform="translate(85 12) scale(.75)">
+            <Formation name="KJ" offset={114} paint={paint} moving={moving} />
+          </g>
+          <g transform="translate(169 23) scale(.74)">
+            <Formation name="KGL" offset={229} paint={paint} moving={moving} />
+          </g>
+        </>
+      ) : (
+        <Formation key={name} name={name} paint={paint} moving={moving} />
+      )}
     </svg>
   );
 }

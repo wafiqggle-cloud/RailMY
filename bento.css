@@ -89,7 +89,7 @@
   position: absolute;
   width: 98%;
   height: min(48%, calc(100% - 54px));
-  right: -2px;
+  right: 0;
   bottom: 5px;
   pointer-events: none;
 }
@@ -107,12 +107,17 @@
   outline-offset: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .railTiles .stock {
-    transition: transform 0.28s ease-out;
-    transform: translateX(3px);
+  .railTiles .stockRun {
+    will-change: transform;
+    animation: train-pass var(--cycle) linear 650ms infinite;
   }
-  .railTiles button:is(:hover, [aria-pressed="true"]) .stock {
-    transform: none;
+  @keyframes train-pass {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(var(--pitch));
+    }
   }
 }
 @media (min-width: 781px) {

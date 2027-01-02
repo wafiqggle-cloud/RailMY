@@ -67,3 +67,42 @@ test("Rapid KL has six rail illustrations, a separate bus and unique SVG paint r
     assert.ok(ids.includes(ref), ref);
   assert.match(html, /ec-batik/);
 });
+
+test("Dashboard trains have connected coaches, a tail and an identical following train", () => {
+  const names = [
+    "KTM ETS",
+    "KTM Intercity",
+    "ECRL",
+    "KJ",
+    "AG",
+    "PH",
+    "SA",
+    "KGL",
+    "PYL",
+    "MR",
+  ];
+  for (const name of names) {
+    const html = markup(h(Stock, { name, moving: true }));
+    const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+    for (const [, ref] of html.matchAll(/href="#([^"]+)"/g))
+      assert(ids.has(ref), ref);
+    const coaches = [...html.matchAll(/href="#[^"]+coach" x="(\d+)"/g)].map(
+      (m) => +m[1],
+    );
+    assert(coaches.length >= 1, name);
+    assert(
+      coaches.every((x, i) => x === (coaches[1] || 0) * i),
+      name,
+    );
+    assert.equal(
+      [...html.matchAll(/href="#[^"]+cab"/g)].length,
+      name === "KTM Intercity" ? 1 : 2,
+    );
+    assert.match(
+      html,
+      /--pitch:-(\d+)px[^>]+><use href="(#[^"]+train)"><\/use><use href="\2" x="\1"/,
+    );
+    assert.doesNotMatch(markup(h(Stock, { name })), /stockRun/);
+  }
+  assert.doesNotMatch(markup(h(Stock, { name: "BRT", moving: true })), /coach/);
+});

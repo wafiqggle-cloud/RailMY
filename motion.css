@@ -122,7 +122,6 @@
   .ticketBody {
     --enter: -8px;
   }
-  .modes .on,
   .ticketChoices button[aria-pressed="true"],
   .serviceChoice button[aria-pressed="true"] {
     animation: select-tab 200ms var(--arrive);

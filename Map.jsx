@@ -1,4 +1,4 @@
-import { useRetained } from "./Motion.jsx";
+import { useRetained, useModeMotion } from "./Motion.jsx";
 import { useAppState } from "./appState.js";
 import { journeyMap, mainStop, location } from "./tripMap.js";
 import Peninsula from "./Peninsula";
@@ -549,6 +549,7 @@ function JourneyStroke({ leg, group, mode, points }) {
     />
   );
 }
+const modeOrder = [3, 0, 1, 2];
 const labels = ["Diagram", "Klang Valley", "Geographic", "Malaysia 3D"];
 export default function MapView({
   mode,
@@ -705,6 +706,7 @@ export default function MapView({
     );
   };
   const shownPanel = useRetained(panel);
+  const modes = useModeMotion(mode);
   const panelButton = (p) => panelSet(panel === p ? "" : p);
   return (
     <>
@@ -880,8 +882,8 @@ export default function MapView({
             )}
           </div>
         )}
-        <div className="modes floating">
-          {[3, 0, 1, 2].map((i) => {
+        <div className="modes floating" ref={modes}>
+          {modeOrder.map((i) => {
             const v = labels[i];
             return (
               <button
@@ -905,6 +907,11 @@ export default function MapView({
               </button>
             );
           })}
+          <span aria-hidden="true" className="modePill">
+            {modeOrder.map((i) => (
+              <span key={i} data-label={labels[i]} />
+            ))}
+          </span>
         </div>
         <div className="maptop">
           <button

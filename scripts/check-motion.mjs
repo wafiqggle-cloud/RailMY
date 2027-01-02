@@ -51,6 +51,29 @@ try {
     ]),
     [110, 165, 220, 275].map((ms) => ["tile-arrive", ms]),
   );
+  // Inspect the real CSS timeline at the beginning, midpoint and seam.
+  const trains = await page
+    .locator(".railTiles .stockRun")
+    .evaluateAll((runs) =>
+      runs.map((run) => {
+        const pass = run
+          .getAnimations()
+          .find((a) => a.animationName === "train-pass");
+        const { delay, duration } = pass.effect.getTiming();
+        const [first, next] = run.children;
+        const sample = (part, car) => {
+          pass.currentTime = delay + duration * part;
+          return car.getBoundingClientRect().x;
+        };
+        pass.pause();
+        const start = sample(0, first);
+        const middle = sample(0.5, first);
+        const end = sample(0.99999, next);
+        pass.play();
+        return middle < start - 60 && Math.abs(end - start) < 0.1;
+      }),
+    );
+  assert.deepEqual(trains, Array(6).fill(true));
   const swap = button("Swap stations");
   await swap.hover({ position: { x: 34, y: 16 } });
   await page.waitForFunction(() =>
@@ -154,11 +177,33 @@ try {
   await language.waitFor({ state: "hidden" });
   await button("Close").click();
   await closed("dialog.dialog");
+  const modes = page.locator(".modes");
+  const modeAligned = () =>
+    modes.evaluate((group) => {
+      const button = group.querySelector('[aria-pressed="true"]');
+      const pill = group.querySelector(".modePill");
+      const label = [...pill.children].find(
+        (n) => n.dataset.label === button.textContent,
+      );
+      return (
+        label.offsetLeft === button.offsetLeft &&
+        label.offsetWidth === button.offsetWidth &&
+        getComputedStyle(pill).clipPath === pill.style.clipPath
+      );
+    });
+  await button("Diagram").click();
+  await button("Malaysia 3D").click();
+  await modes
+    .locator(".modePill")
+    .evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
+  assert(await modeAligned());
   const effects = await page.evaluate(() => window.effects);
   const names = new Set(effects.map(([key]) => key));
   console.log("Transitions:", [...names]);
   for (const name of [
     "impact",
+    "train-pass",
+    "clip-path",
     "touch-light",
     "tile-arrive",
     "grid-template-rows",
@@ -171,6 +216,16 @@ try {
   await page.evaluate(() => {
     window.effects = [];
   });
+  await button("Diagram").click();
+  await button("Malaysia 3D").click();
+  assert.equal(
+    await page
+      .locator(".railTiles .stockRun")
+      .first()
+      .evaluate((n) => n.getAnimations().length),
+    0,
+  );
+  assert(await modeAligned());
   await button("From").click();
   await page.keyboard.press("Escape");
   await closed("dialog.dialog");
