@@ -51,7 +51,7 @@ const rapidLines = ["KGL", "PYL", "KJ", "SA", "AG", "PH", "MR", "BRT"].map(
   },
 );
 
-export function RapidChoices({ active, select, dismiss }) {
+export function RapidChoices({ active, select, dismiss, departing, platform }) {
   return (
     <>
       <div className="fleetHeading">
@@ -69,6 +69,8 @@ export function RapidChoices({ active, select, dismiss }) {
           return (
             <button
               key={id}
+              ref={departing === service ? platform : null}
+              aria-busy={departing === service || undefined}
               aria-pressed={active === service}
               onClick={() => select(service)}
               style={{ "--wash": service.tint }}
@@ -78,7 +80,7 @@ export function RapidChoices({ active, select, dismiss }) {
                 {service.name}
                 {active === service && <Check size={15} />}
               </span>
-              <RollingStock moving loop name={id} />
+              <RollingStock moving name={id} />
               <span className="fleetEnds">{service.terminals.join(" – ")}</span>
             </button>
           );
@@ -102,16 +104,31 @@ export default function RailTiles({ active, choose }) {
   const current = rapidLines.includes(active) ? active : null;
   const [departing, depart] = useState(null);
   const platform = useRef(null);
-  const arriveOnMap = useEffectEvent(() => {
+  function showRoute(service) {
     depart(null);
-    choose(departing);
-  });
+    if (picker.current.open) picker.current.close();
+    choose(service);
+  }
+  function select(service) {
+    if (
+      !service ||
+      service === rapid ||
+      service === active ||
+      reducedMotion()
+    ) {
+      showRoute(service);
+    } else {
+      depart(departing === service ? null : service);
+    }
+  }
+  const arriveOnMap = useEffectEvent(() => showRoute(departing));
 
   // Keep the map unchanged until the actual end of the last coach passes
   // the left edge. A new selection cancels the old trip, including its callback.
   useLayoutEffect(() => {
     if (!departing) return;
-    const train = platform.current.querySelector(".stockRun");
+    const button = platform.current;
+    const train = button.querySelector(".stockRun");
     if (!train?.animate || reducedMotion()) {
       arriveOnMap();
       return;
@@ -134,7 +151,7 @@ export default function RailTiles({ active, choose }) {
       if (
         event.type === "keydown"
           ? event.key === "Escape"
-          : !platform.current.contains(event.target)
+          : !button.contains(event.target)
       )
         depart(null);
     };
@@ -150,6 +167,7 @@ export default function RailTiles({ active, choose }) {
     };
   }, [departing]);
   function dismiss() {
+    depart(null);
     const modal = picker.current;
     dismissDialog(modal, () => modal.close());
   }
@@ -181,12 +199,7 @@ export default function RailTiles({ active, choose }) {
                   depart(null);
                   picker.current.showModal();
                   picker.current.scrollTop = 0;
-                } else if (selected || reducedMotion()) {
-                  depart(null);
-                  choose(selected ? null : service);
-                } else {
-                  depart(departing === service ? null : service);
-                }
+                } else select(selected ? null : service);
               }}
             >
               <strong>{name}</strong>
@@ -224,10 +237,9 @@ export default function RailTiles({ active, choose }) {
           <RapidChoices
             active={active}
             dismiss={dismiss}
-            select={(service) => {
-              picker.current.close();
-              choose(service);
-            }}
+            select={select}
+            platform={platform}
+            departing={departing}
           />
         </div>
       </dialog>

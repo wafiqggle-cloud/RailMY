@@ -51,71 +51,55 @@ try {
     ]),
     [110, 165, 220, 275].map((ms) => ["tile-arrive", ms]),
   );
-  // Inspect the real CSS timeline at the beginning, midpoint and seam.
-  const checkPasses = (selector) =>
-    page.locator(selector + " .stockRun").evaluateAll((runs) =>
-      runs.map((run) => {
-        const pass = run
-          .getAnimations()
-          .find((a) => a.animationName === "train-pass");
-        const { delay, duration } = pass.effect.getTiming();
-        const [first, next] = run.children;
-        const sample = (part, car) => {
-          pass.currentTime = delay + duration * part;
-          return car.getBoundingClientRect().x;
-        };
-        pass.pause();
-        const start = sample(0, first);
-        const middle = sample(0.5, first);
-        const end = sample(0.99999, next);
-        pass.play();
-        return middle < start - 60 && Math.abs(end - start) < 0.1;
-      }),
-    );
   const rapid = page.locator('.railTiles button[aria-haspopup="dialog"]');
   assert.equal(await rapid.locator(".stockRun").count(), 0);
   // Dashboard trains enter once, then wait for selection. The map must
   // still be unfiltered while even the last few pixels of the tail remain.
-  const parked = page.locator(".railTiles .stockRun");
-  assert.deepEqual(
+  const checkBrakes = async (parked, count) => {
+    assert.deepEqual(
+      await parked.evaluateAll((runs) =>
+        runs.map((run) => {
+          const css = getComputedStyle(run);
+          return [
+            css.animationName,
+            css.animationIterationCount,
+            run.childElementCount,
+          ];
+        }),
+      ),
+      Array(count).fill(["train-brake", "1", 1]),
+    );
     await parked.evaluateAll((runs) =>
-      runs.map((run) => {
-        const css = getComputedStyle(run);
-        return [
-          css.animationName,
-          css.animationIterationCount,
-          run.childElementCount,
-        ];
-      }),
-    ),
-    Array(3).fill(["train-brake", "1", 1]),
-  );
-  await parked.evaluateAll((runs) =>
-    Promise.all(
-      runs.flatMap((run) => run.getAnimations().map((a) => a.finished)),
-    ),
-  );
+      Promise.all(
+        runs.flatMap((run) => run.getAnimations().map((a) => a.finished)),
+      ),
+    );
+  };
+  await checkBrakes(page.locator(".railTiles .stockRun"), 3);
+  const startExit = async (card) => {
+    await card.click();
+    const departure = await card.locator(".stockRun").evaluate((run) => {
+      const [exit] = run.getAnimations();
+      exit.pause();
+      const position = (progress) => {
+        exit.currentTime = progress * exit.effect.getTiming().duration;
+        return -new DOMMatrix(getComputedStyle(run).transform).m41;
+      };
+      return [
+        position(0),
+        position(0.5),
+        position(0.98),
+        Number(run.dataset.length),
+      ];
+    });
+    const [start, half, tail, length] = departure;
+    assert(start === 0 && half > 0 && half < length / 2);
+    assert(tail > length * 0.9 && tail < length);
+    assert.equal(await card.getAttribute("aria-busy"), "true");
+    assert.equal(await card.getAttribute("aria-pressed"), "false");
+  };
   const ecrl = tiles.nth(1);
-  await ecrl.click();
-  const departure = await ecrl.locator(".stockRun").evaluate((run) => {
-    const [exit] = run.getAnimations();
-    exit.pause();
-    const position = (progress) => {
-      exit.currentTime = progress * exit.effect.getTiming().duration;
-      return -new DOMMatrix(getComputedStyle(run).transform).m41;
-    };
-    return [
-      position(0),
-      position(0.5),
-      position(0.98),
-      Number(run.dataset.length),
-    ];
-  });
-  const [start, half, tail, length] = departure;
-  assert(start === 0 && half > 0 && half < length / 2);
-  assert(tail > length * 0.9 && tail < length);
-  assert.equal(await ecrl.getAttribute("aria-busy"), "true");
-  assert.equal(await ecrl.getAttribute("aria-pressed"), "false");
+  await startExit(ecrl);
   await ecrl
     .locator(".stockRun")
     .evaluate((run) => run.getAnimations()[0].play());
@@ -208,7 +192,11 @@ try {
     .locator(".fleetOptions button")
     .last()
     .evaluate((n) => Promise.all(n.getAnimations().map((a) => a.finished)));
-  assert.deepEqual(await checkPasses(".fleetOptions"), Array(8).fill(true));
+  const choices = page.locator(".fleetOptions button");
+  await checkBrakes(choices.locator(".stockRun"), 8);
+  await startExit(choices.first());
+  assert.equal(await rapid.getAttribute("aria-pressed"), "false");
+  // Dismissing midway must never select a route later.
   await page.keyboard.press("Escape");
   await closed(".fleetPicker");
   const panelStill = () =>
@@ -218,6 +206,52 @@ try {
         runs.every((run) => run.getAnimations().length === 0),
       );
   assert(await panelStill());
+  assert.equal(await rapid.getAttribute("aria-pressed"), "false");
+
+  // Projected track coordinates should stay fixed across filter changes.
+  // Record the canvas paths, ignoring paint order and colour changes.
+  const terrain = page.locator("canvas.terrain");
+  await terrain.evaluate((el) => {
+    const ctx = el.getContext("2d");
+    const { drawImage, moveTo } = ctx;
+    ctx.drawImage = function (...args) {
+      window.railStarts = new Set();
+      return drawImage.apply(this, args);
+    };
+    ctx.moveTo = function (x, y) {
+      window.railStarts.add([x, y].join(","));
+      return moveTo.call(this, x, y);
+    };
+  });
+  await button("Rotate right").click();
+  await terrain.press("=");
+  await page.waitForTimeout(350);
+  await terrain.press("ArrowRight");
+  const projection = () =>
+    page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      return [...window.railStarts].sort();
+    });
+  const before = await projection();
+  assert(before.length > 5);
+  await rapid.click();
+  await checkBrakes(choices.locator(".stockRun"), 8);
+  await startExit(choices.first());
+  assert.equal(await rapid.getAttribute("aria-pressed"), "false");
+  assert(await page.locator(".fleetPicker").isVisible());
+  await choices
+    .first()
+    .locator(".stockRun")
+    .evaluate((run) => run.getAnimations()[0].play());
+  await closed(".fleetPicker");
+  assert.equal(await rapid.getAttribute("aria-pressed"), "true");
+  assert.equal(await rapid.locator(".stockRun").count(), 0);
+  assert.deepEqual(await projection(), before);
+  await tiles.first().click();
+  await tiles.first().locator(".stockRun").waitFor({ state: "hidden" });
+  assert.deepEqual(await projection(), before);
+  await tiles.first().click();
+  assert.deepEqual(await projection(), before);
   await button("Saved trips").click();
   await button("Journey planner").click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -270,7 +304,7 @@ try {
   console.log("Transitions:", [...names]);
   for (const name of [
     "impact",
-    "train-pass",
+    "train-brake",
     "clip-path",
     "touch-light",
     "tile-arrive",

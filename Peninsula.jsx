@@ -17,10 +17,10 @@ import {
 import { streetLayer, paintLabels } from "./streets.js";
 import { preview, sampleZoom } from "./viewMotion.js";
 import { journeyMap } from "./tripMap.js";
-import { S, lines } from "./engine";
+import { lines } from "./engine";
 
 export default function Peninsula(props) {
-  const { size, focus, journey, controls, routeGroup, line } = props;
+  const { size, focus, journey, controls } = props;
   const canvas = useRef(),
     latest = useRef(props),
     view = useRef(),
@@ -193,8 +193,7 @@ export default function Peninsula(props) {
     }
     function fit() {
       stop();
-      const { focus, journey, line } = latest.current;
-      const routeGroup = line ? [line] : latest.current.routeGroup;
+      const { focus, journey } = latest.current;
       if (
         journey &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -204,11 +203,7 @@ export default function Peninsula(props) {
         ? [focus]
         : journey
           ? journeyMap(journey, latest.current.from, latest.current.to).bounds
-          : routeGroup
-            ? Object.keys(S).filter((n) =>
-                S[n].lines.some((l) => routeGroup.includes(l)),
-              )
-            : [];
+          : [];
       if (names.length) c = fitView(w, h, c, names, latest.current.insetMap);
       else c = { ...c, k: 1, x: 0, y: 0 };
       update();
@@ -368,8 +363,16 @@ export default function Peninsula(props) {
     };
   }, [w, h]);
   useLayoutEffect(() => {
+    // A network filter changes the rail overlay only, even when it clears
+    // an earlier station focus. Explicit station and journey searches still fit.
+    if (
+      !focus &&
+      !journey &&
+      (latest.current.routeGroup || latest.current.line)
+    )
+      return;
     view.current?.fit();
-  }, [focus, journey, routeGroup, line]);
+  }, [focus, journey]);
   useLayoutEffect(
     () => view.current?.refresh(),
     [props.hidden, props.highlight, props.from, props.to, props.fix],

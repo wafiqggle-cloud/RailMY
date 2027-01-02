@@ -748,16 +748,16 @@ const models = {
 // Coordinates in each illustration: middle of the gangway, then a seam
 // between windows. Reflect that half-car to close the body on the far end.
 const formations = {
-  ECRL: [263, 339, 4, 12, EcrlLogo],
-  "KTM ETS": [253, 332, 4, 11, EtsLogo],
-  "KTM Intercity": [241, 339, 5, 15],
-  KJ: [209, 288, 2, 9],
-  AG: [182, 273, 4, 12],
-  PH: [182, 273, 4, 12],
-  SA: [209, 292, 1, 8],
-  KGL: [211, 296, 2, 9.5],
-  PYL: [211, 296, 2, 10.5],
-  MR: [175, 270, 2, 10],
+  ECRL: [263, 339, 4, EcrlLogo],
+  "KTM ETS": [253, 332, 4, EtsLogo],
+  "KTM Intercity": [241, 339, 5],
+  KJ: [209, 288, 2],
+  AG: [182, 273, 4],
+  PH: [182, 273, 4],
+  SA: [209, 292, 1],
+  KGL: [211, 296, 2],
+  PYL: [211, 296, 2],
+  MR: [175, 270, 2],
 };
 
 function Guideway({ name, offset = 0 }) {
@@ -783,7 +783,7 @@ function Guideway({ name, offset = 0 }) {
   );
 }
 
-function Formation({ name, paint, moving, loop, offset = 0 }) {
+function Formation({ name, paint, moving, offset = 0 }) {
   const Model = models[name];
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (!moving)
@@ -793,14 +793,11 @@ function Formation({ name, paint, moving, loop, offset = 0 }) {
         <Model {...paint} />
       </>
     );
-  const [joint, middle, count, duration, Logo] = formations[name] || [
-    0, 0, 0, 6,
-  ];
+  const [joint, middle, count, Logo] = formations[name] || [0, 0, 0];
   const car = 2 * (middle - joint);
   const tail = joint + count * car;
   const loco = name === "KTM Intercity";
   const length = name === "BRT" ? 316 : loco ? tail : tail + joint;
-  const pitch = length + Math.max(94, offset);
   const drawing = "#" + id + "drawing";
   return (
     <>
@@ -871,28 +868,14 @@ function Formation({ name, paint, moving, loop, offset = 0 }) {
           )}
         </g>
       </defs>
-      <g
-        className="stockRun"
-        data-length={length}
-        style={
-          loop
-            ? { "--pitch": -pitch + "px", "--cycle": duration + "s" }
-            : undefined
-        }
-      >
+      <g className="stockRun" data-length={length}>
         <use href={"#" + id + "train"} />
-        {loop && (
-          <>
-            <use href={"#" + id + "train"} x={pitch} />
-            {pitch < 650 && <use href={"#" + id + "train"} x={2 * pitch} />}
-          </>
-        )}
       </g>
     </>
   );
 }
 
-export default function RollingStock({ name, moving = false, loop = false }) {
+export default function RollingStock({ name, moving = false }) {
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const paint = {
     id,
@@ -951,13 +934,7 @@ export default function RollingStock({ name, moving = false, loop = false }) {
           </g>
         </>
       ) : (
-        <Formation
-          key={name}
-          name={name}
-          paint={paint}
-          moving={moving}
-          loop={loop}
-        />
+        <Formation key={name} name={name} paint={paint} moving={moving} />
       )}
     </svg>
   );

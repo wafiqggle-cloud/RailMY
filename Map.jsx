@@ -586,12 +586,6 @@ export default function MapView({
   const routeGroup =
     mode === 3 && !line && !journey && !focus ? active?.ids : null;
   function choose(service) {
-    if (service && window.matchMedia("(max-width: 780px)").matches) {
-      outer.current?.scrollIntoView({
-        block: "nearest",
-        behavior: reduceMotion() ? "instant" : "smooth",
-      });
-    }
     clearFocus();
     setActive(service);
     setLine("");
