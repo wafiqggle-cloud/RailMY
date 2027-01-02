@@ -1,5 +1,10 @@
-import { dismissDialog } from "./motion.js";
-import React, { useRef } from "react";
+import { dismissDialog, reducedMotion } from "./motion.js";
+import React, {
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Check, ArrowUpRight, X, Layers } from "lucide-react";
 import { S, R, lines, operator, color } from "./engine.js";
 import { lineBadge } from "./lineBadge.js";
@@ -73,7 +78,7 @@ export function RapidChoices({ active, select, dismiss }) {
                 {service.name}
                 {active === service && <Check size={15} />}
               </span>
-              <RollingStock moving name={id} />
+              <RollingStock moving loop name={id} />
               <span className="fleetEnds">{service.terminals.join(" – ")}</span>
             </button>
           );
@@ -95,6 +100,55 @@ export function RapidChoices({ active, select, dismiss }) {
 export default function RailTiles({ active, choose }) {
   const picker = useRef(null);
   const current = rapidLines.includes(active) ? active : null;
+  const [departing, depart] = useState(null);
+  const platform = useRef(null);
+  const arriveOnMap = useEffectEvent(() => {
+    depart(null);
+    choose(departing);
+  });
+
+  // Keep the map unchanged until the actual end of the last coach passes
+  // the left edge. A new selection cancels the old trip, including its callback.
+  useLayoutEffect(() => {
+    if (!departing) return;
+    const train = platform.current.querySelector(".stockRun");
+    if (!train?.animate || reducedMotion()) {
+      arriveOnMap();
+      return;
+    }
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const exit = train.animate(
+      [
+        { transform: getComputedStyle(train).transform },
+        { transform: `translateX(-${Number(train.dataset.length) + 2}px)` },
+      ],
+      {
+        duration: 1250,
+        easing: "cubic-bezier(.44,0,.76,.4)",
+        fill: "forwards",
+      },
+    );
+    exit.onfinish = () => arriveOnMap();
+    const finish = () => exit.finish();
+    const cancel = (event) => {
+      if (
+        event.type === "keydown"
+          ? event.key === "Escape"
+          : !platform.current.contains(event.target)
+      )
+        depart(null);
+    };
+    motion.addEventListener("change", finish);
+    document.addEventListener("pointerdown", cancel, true);
+    document.addEventListener("keydown", cancel, true);
+    return () => {
+      motion.removeEventListener("change", finish);
+      document.removeEventListener("pointerdown", cancel, true);
+      document.removeEventListener("keydown", cancel, true);
+      exit.onfinish = null;
+      exit.cancel();
+    };
+  }, [departing]);
   function dismiss() {
     const modal = picker.current;
     dismissDialog(modal, () => modal.close());
@@ -114,6 +168,8 @@ export default function RailTiles({ active, choose }) {
           return (
             <button
               key={name}
+              ref={departing === service ? platform : null}
+              aria-busy={departing === service || undefined}
               aria-pressed={selected}
               aria-haspopup={isRapid ? "dialog" : undefined}
               style={{
@@ -122,9 +178,15 @@ export default function RailTiles({ active, choose }) {
               }}
               onClick={() => {
                 if (isRapid) {
+                  depart(null);
                   picker.current.showModal();
                   picker.current.scrollTop = 0;
-                } else choose(selected ? null : service);
+                } else if (selected || reducedMotion()) {
+                  depart(null);
+                  choose(selected ? null : service);
+                } else {
+                  depart(departing === service ? null : service);
+                }
               }}
             >
               <strong>{name}</strong>

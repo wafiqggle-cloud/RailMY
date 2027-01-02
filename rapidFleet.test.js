@@ -68,7 +68,7 @@ test("Rapid KL has six rail illustrations, a separate bus and unique SVG paint r
   assert.match(html, /ec-batik/);
 });
 
-test("Dashboard trains have connected coaches, a tail and an identical following train", () => {
+test("One train per dashboard card, with full coaches and a tail. Only the Rapid picker loops", () => {
   const names = [
     "KTM ETS",
     "KTM Intercity",
@@ -98,10 +98,15 @@ test("Dashboard trains have connected coaches, a tail and an identical following
       [...html.matchAll(/href="#[^"]+cab"/g)].length,
       name === "KTM Intercity" ? 1 : 2,
     );
-    assert.match(
-      html,
-      /--pitch:-(\d+)px[^>]+><use href="(#[^"]+train)"><\/use><use href="\2" x="\1"/,
-    );
+    assert.equal([...html.matchAll(/href="#[^"]+train"/g)].length, 1);
+    assert.match(html, /data-length="[1-9]\d+"/);
+    if (lines[name] && operator(name) === "Rapid KL") {
+      const picker = markup(h(Stock, { name, moving: true, loop: true }));
+      assert.match(
+        picker,
+        /--pitch:-(\d+)px[^>]+><use href="(#[^"]+train)"><\/use><use href="\2" x="\1"/,
+      );
+    }
     assert.doesNotMatch(markup(h(Stock, { name })), /stockRun/);
   }
   assert.doesNotMatch(markup(h(Stock, { name: "BRT", moving: true })), /coach/);

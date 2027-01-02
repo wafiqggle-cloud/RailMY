@@ -74,7 +74,62 @@ try {
     );
   const rapid = page.locator('.railTiles button[aria-haspopup="dialog"]');
   assert.equal(await rapid.locator(".stockRun").count(), 0);
-  assert.deepEqual(await checkPasses(".railTiles"), Array(3).fill(true));
+  // Dashboard trains enter once, then wait for selection. The map must
+  // still be unfiltered while even the last few pixels of the tail remain.
+  const parked = page.locator(".railTiles .stockRun");
+  assert.deepEqual(
+    await parked.evaluateAll((runs) =>
+      runs.map((run) => {
+        const css = getComputedStyle(run);
+        return [
+          css.animationName,
+          css.animationIterationCount,
+          run.childElementCount,
+        ];
+      }),
+    ),
+    Array(3).fill(["train-brake", "1", 1]),
+  );
+  await parked.evaluateAll((runs) =>
+    Promise.all(
+      runs.flatMap((run) => run.getAnimations().map((a) => a.finished)),
+    ),
+  );
+  const ecrl = tiles.nth(1);
+  await ecrl.click();
+  const departure = await ecrl.locator(".stockRun").evaluate((run) => {
+    const [exit] = run.getAnimations();
+    exit.pause();
+    const position = (progress) => {
+      exit.currentTime = progress * exit.effect.getTiming().duration;
+      return -new DOMMatrix(getComputedStyle(run).transform).m41;
+    };
+    return [
+      position(0),
+      position(0.5),
+      position(0.98),
+      Number(run.dataset.length),
+    ];
+  });
+  const [start, half, tail, length] = departure;
+  assert(start === 0 && half > 0 && half < length / 2);
+  assert(tail > length * 0.9 && tail < length);
+  assert.equal(await ecrl.getAttribute("aria-busy"), "true");
+  assert.equal(await ecrl.getAttribute("aria-pressed"), "false");
+  await ecrl
+    .locator(".stockRun")
+    .evaluate((run) => run.getAnimations()[0].play());
+  await ecrl.locator(".stockRun").waitFor({ state: "hidden" });
+  assert.equal(await ecrl.getAttribute("aria-pressed"), "true");
+  await ecrl.click();
+  await tiles.first().click();
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page
+      .locator('.railTiles :is([aria-busy="true"],[aria-pressed="true"])')
+      .count(),
+    0,
+  );
   const swap = button("Swap stations");
   await swap.hover({ position: { x: 34, y: 16 } });
   await page.waitForFunction(() =>
@@ -262,7 +317,15 @@ try {
   assert.equal(await touch.locator("[data-magnet]").count(), 0);
   await touch.locator(".swap .tapWave").waitFor({ state: "attached" });
   await touch.locator(".swap .tapWave").waitFor({ state: "detached" });
+  const mobileTrain = touch.locator(".railTiles > button").nth(2);
+  await mobileTrain.tap();
+  await mobileTrain.locator(".stockRun").waitFor({ state: "hidden" });
+  assert.equal(await mobileTrain.getAttribute("aria-pressed"), "true");
   await touch.emulateMedia({ reducedMotion: "reduce" });
+  const express = touch.locator(".railTiles > button").nth(1);
+  await express.tap();
+  assert.equal(await express.getAttribute("aria-pressed"), "true");
+  assert.equal(await express.getAttribute("aria-busy"), null);
   await touch.locator(".swap").tap();
   assert.equal(await touch.locator(".tapWave").count(), 0);
   assert.deepEqual(errors, []);

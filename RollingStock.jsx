@@ -783,7 +783,7 @@ function Guideway({ name, offset = 0 }) {
   );
 }
 
-function Formation({ name, paint, moving, offset = 0 }) {
+function Formation({ name, paint, moving, loop, offset = 0 }) {
   const Model = models[name];
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (!moving)
@@ -873,17 +873,26 @@ function Formation({ name, paint, moving, offset = 0 }) {
       </defs>
       <g
         className="stockRun"
-        style={{ "--pitch": -pitch + "px", "--cycle": duration + "s" }}
+        data-length={length}
+        style={
+          loop
+            ? { "--pitch": -pitch + "px", "--cycle": duration + "s" }
+            : undefined
+        }
       >
         <use href={"#" + id + "train"} />
-        <use href={"#" + id + "train"} x={pitch} />
-        {pitch < 650 && <use href={"#" + id + "train"} x={2 * pitch} />}
+        {loop && (
+          <>
+            <use href={"#" + id + "train"} x={pitch} />
+            {pitch < 650 && <use href={"#" + id + "train"} x={2 * pitch} />}
+          </>
+        )}
       </g>
     </>
   );
 }
 
-export default function RollingStock({ name, moving = false }) {
+export default function RollingStock({ name, moving = false, loop = false }) {
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const paint = {
     id,
@@ -942,7 +951,13 @@ export default function RollingStock({ name, moving = false }) {
           </g>
         </>
       ) : (
-        <Formation key={name} name={name} paint={paint} moving={moving} />
+        <Formation
+          key={name}
+          name={name}
+          paint={paint}
+          moving={moving}
+          loop={loop}
+        />
       )}
     </svg>
   );
