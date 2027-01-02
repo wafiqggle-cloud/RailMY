@@ -1,4 +1,4 @@
-import { watchJourneyGps } from "./journeyGps.js";
+import { validFix, watchJourneyGps } from "./journeyGps.js";
 import React, { useEffect, useState } from "react";
 import {
   LocateFixed,
@@ -31,7 +31,37 @@ import {
 function useLocal(key, initial) {
   const [value, set] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(key)) ?? initial;
+      const data = JSON.parse(localStorage.getItem(key));
+      if (!data || typeof data !== "object") return initial;
+      if (key === "railmy.history.v1")
+        return Array.isArray(data)
+          ? data.filter(
+              (h) =>
+                typeof h?.date === "string" &&
+                typeof h.from === "string" &&
+                typeof h.to === "string",
+            )
+          : initial;
+      if (Array.isArray(data)) return initial;
+      if (key === "railmy.preferences.v1")
+        return {
+          ...initial,
+          ...data,
+          favorites: Array.isArray(data.favorites)
+            ? data.favorites.filter(
+                (n) => typeof n === "string" && Object.hasOwn(S, n),
+              )
+            : [],
+        };
+      if (
+        key === "railmy.tracking.v1" &&
+        (!Array.isArray(data.journey?.path) ||
+          !data.journey.finish ||
+          !data.journey.path.every((p) => Array.isArray(p?.stops)) ||
+          !Number.isFinite(mytInstant(data.date, data.journey.end)))
+      )
+        return initial;
+      return data;
     } catch {
       return initial;
     }
@@ -73,23 +103,37 @@ export function useCompanion() {
   const [panel, open] = useState("");
   const plus = plusActive(membership, clock);
   useEffect(() => {
-    const timer = setInterval(
-      () => tick(Date.now()),
-      tracking?.status === "active" ? 5000 : 30000,
-    );
-    return () => clearInterval(timer);
+    let timer;
+    function refresh() {
+      clearInterval(timer);
+      if (document.hidden) return;
+      tick(Date.now());
+      timer = setInterval(
+        () => tick(Date.now()),
+        tracking?.status === "active" ? 5000 : 30000,
+      );
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [tracking?.status]);
   useEffect(() => {
     document.documentElement.dataset.railTheme = prefs.theme;
   }, [prefs.theme]);
   function readPosition(p) {
     const coords = [p.coords.latitude, p.coords.longitude];
+    if (!validFix(coords, p.coords.accuracy) || !Number.isFinite(p.timestamp))
+      return locationFailed();
     setGps({ coords, accuracy: p.coords.accuracy, at: p.timestamp });
     setLocationError("");
     setLocating(false);
   }
   function locationFailed(e) {
     setLocating(false);
+    setGps(null);
     setLocationError(
       e?.code === 1
         ? "Location permission denied."
@@ -402,8 +446,7 @@ export default function Companion({
                             <small>{s.distance.toFixed(2)} km</small>
                             {departure && (
                               <small>
-                                {departure.t.end &&
-                                stamp().replaceAll("-", "") > departure.t.end
+                                {departure.estimated
                                   ? "ESTIMATED"
                                   : "SCHEDULED"}{" "}
                                 ·{" "}

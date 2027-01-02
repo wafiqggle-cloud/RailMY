@@ -10,9 +10,9 @@
   --border: #d7e1e8;
   --paper: #f2f6f8;
   --muted: #536778;
-  --control: 12px;
+  --control: 10px;
   --card: 16px;
-  --panel: 20px;
+  --panel: 18px;
   --pill: 999px;
   --ease: 150ms ease-out;
   font-variant-numeric: tabular-nums;
@@ -184,7 +184,7 @@ aside {
 }
 .fields > button:not(.swap) {
   width: 100%;
-  height: 72px;
+  height: 64px;
   text-align: left;
   justify-content: flex-start;
   padding: 0 56px 0 16px;
@@ -668,18 +668,14 @@ aside {
   align-items: center;
   justify-content: space-between;
 }
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: #19172e44;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 30;
-  backdrop-filter: blur(3px);
+.dialog::backdrop {
+  background: rgb(5 21 35 / 46%);
 }
 .dialog {
-  background: white;
+  border: 0;
+  color: var(--ink);
+  overscroll-behavior: contain;
+  background: var(--surface);
   max-height: 80dvh;
   overflow: auto;
   border-radius: var(--panel);
@@ -746,7 +742,7 @@ select {
   width: 100%;
   border-radius: var(--control);
   min-height: 44px;
-  border: 1px solid #dddfea;
+  border: 1px solid var(--border);
   padding: 10px;
   background: white;
 }
@@ -757,8 +753,7 @@ article {
   overflow: hidden;
 }
 article.current {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--border);
 }
 .card {
   display: block;
@@ -767,9 +762,7 @@ article.current {
   width: 100%;
   font-size: 13px;
 }
-.card strong {
-  font-size: 16px;
-}
+
 .chips,
 .chips span {
   display: flex;
@@ -1021,7 +1014,7 @@ details {
 .primary {
   background: var(--yellow);
   color: var(--ink);
-  font-weight: 710;
+  font-weight: 630;
   font-size: 16px;
 }
 .primary:hover {
@@ -1185,13 +1178,9 @@ details {
 .floating.panel {
   border-radius: var(--panel);
 }
-.modes,
-.modes button,
-.legend,
-.layer,
-.square.floating,
-.zoom > .floating,
-.selected,
+.modes button {
+  border-radius: 8px;
+}
 .switch {
   border-radius: var(--pill);
 }
@@ -1203,8 +1192,8 @@ details {
   display: grid;
   justify-items: center;
 }
-.zoom .square {
-  border-radius: 0;
+.zoom .square.floating {
+  border-radius: var(--control);
 }
 .modes,
 .layer,

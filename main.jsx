@@ -1,3 +1,4 @@
+import { stationSearch, validPlace, validTrip } from "./stationSearch.js";
 import {
   departureWindow,
   leaveBy,
@@ -10,6 +11,11 @@ import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   TrainFront,
+  Navigation,
+  UserRound,
+  ArrowRight,
+  Route,
+  Map as MapIcon,
   ArrowUpDown,
   MapPin,
   CalendarDays,
@@ -35,7 +41,6 @@ import {
   color,
   operator,
   places,
-  UTP,
   upcoming,
   nearby,
   booking,
@@ -50,6 +55,7 @@ import "./bento.css";
 import "./motion.css";
 import "./app.css";
 import "./companion.css";
+import "./planner.css";
 import Companion, { useCompanion } from "./Companion.jsx";
 import JourneyMapPopup, { JourneyTerrain } from "./JourneyMapPopup.jsx";
 import JourneyTickets from "./JourneyTickets";
@@ -143,15 +149,26 @@ function TimingAdvice({ journey, date, minute, refresh, results, choose }) {
 }
 function Departures({ date, time, station, change, hidden }) {
   const [detail, expand] = useState(null);
-  const rows =
+  const [expanded, more] = useState(false);
+  // Fit the board beside the map on laptops without hiding later services.
+  const boardSize = () =>
+    window.innerWidth <= 780 || window.innerHeight >= 844
+      ? 5
+      : window.innerHeight >= 796
+        ? 4
+        : 3;
+  const [limit, setLimit] = useState(boardSize);
+  useEffect(() => {
+    const onResize = () => setLimit(boardSize());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const all =
     date && time
-      ? upcoming(station, date, time)
-          .filter(({ t }) => !hidden.includes(t.l))
-          .slice(0, 5)
+      ? upcoming(station, date, time).filter(({ t }) => !hidden.includes(t.l))
       : [];
-  const estimated = rows.some(
-    ({ t }) => t.end && date.replaceAll("-", "") > t.end,
-  );
+  const rows = all.slice(0, expanded ? all.length : limit);
+  const estimated = rows.some((row) => row.estimated);
   return (
     <section className="departures">
       <div className="between boardTitle">
@@ -164,6 +181,7 @@ function Departures({ date, time, station, change, hidden }) {
             value={station}
             onChange={(e) => {
               expand(null);
+              more(false);
               change(e.target.value);
             }}
           >
@@ -179,7 +197,7 @@ function Departures({ date, time, station, change, hidden }) {
           <span>Destination</span>
           <span>Train</span>
         </div>
-        {rows.map(({ t, d, i }) => {
+        {rows.map(({ t, d, i, day }) => {
           const key = station + t.l + t.id + d,
             active = detail === key;
           return (
@@ -203,7 +221,7 @@ function Departures({ date, time, station, change, hidden }) {
                   </strong>
                   {t.calls.slice(i + 1).map(([n, a]) => (
                     <div key={n}>
-                      <time>{fmt(a)}</time>
+                      <time>{fmt(a + day * 1440)}</time>
                       {n}
                     </div>
                   ))}
@@ -219,49 +237,65 @@ function Departures({ date, time, station, change, hidden }) {
         )}
       </div>
       <div className="boardCaption">
-        {estimated ? "Estimated times" : "Scheduled times"} ·{" "}
-        {date === today() ? "Today" : date} · MYT
+        <span>
+          {estimated ? "Estimated" : "Scheduled"} ·{" "}
+          {date === today() ? "Today" : date} MYT
+        </span>
+        {all.length > limit && (
+          <button
+            aria-expanded={expanded}
+            onClick={() => {
+              more(!expanded);
+              expand(null);
+            }}
+          >
+            {expanded ? "Show less" : "View all"} <ChevronDown />
+          </button>
+        )}
       </div>
     </section>
   );
 }
-const aliases = {
-  "KLIA T1": "Kuala Lumpur International Airport terminal 1",
-  "KLIA T2": "klia2 airport terminal 2",
-  "JB Sentral": "Johor Bahru",
-  "Kota Bharu": "Kelantan",
-  Butterworth: "Penang",
-  "Muzium Negara": "National Museum",
-  "Tun Razak Exchange": "TRX",
-  Gombak: "LRT",
-  "Terminal Bersepadu Gombak": "ECRL Gombak",
-  KotaSAS: "Kota SAS Kuantan",
-  "Bandar Tasik Selatan": "TBS",
-  "KL Sentral": "Kuala Lumpur Sentral",
-  Maluri: "AEON Maluri",
-};
-const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 function Dialog({ title, close, children }) {
-  useEffect(() => {
-    const esc = (e) => e.key === "Escape" && close();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+  const ref = useRef(null);
+  React.useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    dialog.querySelector(".query input")?.focus();
+    return () => dialog.close();
   }, []);
   return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className="dialog"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.stopPropagation();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          close();
+      }}
     >
-      <div role="dialog" aria-label={title} className="dialog">
-        <div className="between">
-          <h2>{title}</h2>
-          <button aria-label="Close" onClick={close}>
-            <X />
-          </button>
-        </div>
-        {children}
+      <div className="between">
+        <h2>{title}</h2>
+        <button aria-label="Close" onClick={close}>
+          <X />
+        </button>
       </div>
-    </div>
+      {children}
+    </dialog>
   );
 }
 function Badge({ l }) {
@@ -276,48 +310,43 @@ function Find({ choose, which, close }) {
   const [q, set] = useState(""),
     [message, msg] = useState(""),
     [addresses, update] = useState([]);
-  let names = [...Object.keys(S), ...Object.keys(places)];
-  const results = q
-    ? names
-        .filter((n) =>
-          norm(
-            [
-              n,
-              ...(S[n]?.codes || []),
-              S[n]?.ktmbId || "",
-              aliases[n] || "",
-              S[n]?.state || "",
-            ].join(" "),
-          ).includes(norm(q)),
-        )
-        .sort(
-          (a, b) =>
-            Number(norm(b).startsWith(norm(q))) -
-            Number(norm(a).startsWith(norm(q))),
-        )
-        .slice(0, 25)
-    : [
-        "KL Sentral",
-        "KLIA T1",
-        "Ipoh",
-        "Kota Bharu",
-        "JB Sentral",
-        UTP,
-        "Butterworth",
-        "Gombak",
-      ];
+  const results = stationSearch(q);
+  const request = useRef(null);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      request.current = null;
+    },
+    [],
+  );
+  function edit(text) {
+    request.current?.abort();
+    request.current = null;
+    set(text);
+    msg("");
+    update([]);
+  }
   async function lookup() {
-    if (!online) return;
+    if (!online || q.trim().length < 4 || message.includes("…")) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    request.current = controller;
     msg("Searching OpenStreetMap…");
     try {
       const r = await fetch(
         "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=my&limit=4&q=" +
-          encodeURIComponent(q),
+          encodeURIComponent(q.trim()),
+        { signal: controller.signal },
       );
       if (!r.ok) throw Error();
-      let rows = await r.json();
+      const data = await r.json();
+      if (controller.signal.aborted) return;
+      const rows = data.filter((p) =>
+        validPlace(p.display_name, [+p.lat, +p.lon]),
+      );
       rows.forEach((p) => {
-        if (!S[p.display_name]) places[p.display_name] = [+p.lat, +p.lon];
+        if (!Object.hasOwn(places, p.display_name))
+          places[p.display_name] = [+p.lat, +p.lon];
       });
       update(rows.map((p) => p.display_name));
       msg(
@@ -326,7 +355,10 @@ function Find({ choose, which, close }) {
           : "No address found. Try a nearby station.",
       );
     } catch {
-      msg("Address lookup unavailable. Try a station or local landmark.");
+      if (request.current === controller)
+        msg("Address lookup unavailable. Try a station or local landmark.");
+    } finally {
+      clearTimeout(timeout);
     }
   }
   return (
@@ -341,21 +373,34 @@ function Find({ choose, which, close }) {
           aria-label="Station, city, address or landmark"
           placeholder="Station, city, address or landmark"
           value={q}
-          onChange={(e) => {
-            set(e.target.value);
-            msg("");
-            update([]);
-          }}
+          onChange={(e) => edit(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              if (results.length) choose(results[0]);
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (addresses.length) choose(addresses[0]);
+              else if (results.length) choose(results[0]);
               else if (q.length > 3) lookup();
             }
           }}
         />
+        {q && (
+          <button
+            aria-label="Clear search"
+            onClick={(e) => {
+              e.currentTarget.previousElementSibling.focus();
+              edit("");
+            }}
+          >
+            <X />
+          </button>
+        )}
       </div>
-      <div className="options">
-        {[...addresses, ...results].map((n) => (
+      {!q && <small className="suggested">Popular stations and places</small>}
+      <div className="options" key={q}>
+        {!addresses.length && !results.length && !message && (
+          <p role="status">No matching station or place</p>
+        )}
+        {[...new Set([...addresses, ...results])].map((n) => (
           <button key={n} onClick={() => choose(n)}>
             {S[n] ? <TrainFront /> : <MapPin />}
             <span>
@@ -376,7 +421,7 @@ function Find({ choose, which, close }) {
           </button>
         ))}
       </div>
-      {q.length > 3 && (
+      {q.trim().length > 3 && (
         <button
           disabled={!online || message.includes("…")}
           className="minor"
@@ -388,7 +433,7 @@ function Find({ choose, which, close }) {
             : "Address search needs internet"}
         </button>
       )}
-      <p>{message}</p>
+      {message && <p role="status">{message}</p>}
     </Dialog>
   );
 }
@@ -423,11 +468,19 @@ function Card({ j, active, choose, from, to, date, seat }) {
           if (active) set(!more);
         }}
       >
-        <div className="between">
+        <div className="tripClock">
           <strong>
-            {fmt(j.start)} → {fmt(j.end)}
+            {fmt(j.start % 1440)}
+            {j.start >= 1440 && <sup>+{Math.floor(j.start / 1440)}</sup>}
           </strong>
-          <b>{duration(j.end - j.start)}</b>
+          <span>
+            {duration(j.end - j.start)}
+            <i />
+          </span>
+          <strong>
+            {fmt(j.end % 1440)}
+            {j.end >= 1440 && <sup>+{Math.floor(j.end / 1440)}</sup>}
+          </strong>
         </div>
         <div className="chips">
           {j.path.map((p, i) => (
@@ -445,24 +498,28 @@ function Card({ j, active, choose, from, to, date, seat }) {
             : j.transfers
               ? j.transfers + " transfer" + (j.transfers === 1 ? "" : "s")
               : "Direct"}{" "}
-          · {j.walk} min walking · {j.tickets} ticket
-          {j.tickets === 1 ? "" : "s"}
+          {j.path.length > 0 && (
+            <>
+              {" "}
+              · {j.tickets} {j.tickets === 1 ? "ticket" : "tickets"}
+            </>
+          )}
+          {!!j.walk && <> · {j.walk} min walk</>}
         </small>
         <small>
-          {j.fare == null ? "Check total fare" : "RM " + j.fare.toFixed(2)} ·{" "}
+          {j.fare == null
+            ? "Check fare with operator"
+            : "RM " + j.fare.toFixed(2)}{" "}
+          ·{" "}
           {j.path.some((p) => p.estimate) || j.finish.mode || j.access.mode
             ? "Estimated"
             : "Scheduled"}
-          {j.transfers > 0 && " · Transfer time included"}
         </small>
         <div className="between accent">
           {!active ? "Select journey" : more ? "Hide details" : "View journey"}
           <ChevronDown size={16} />
         </div>
       </button>
-      {active && j.path.length > 0 && (
-        <JourneyTickets path={j.path} date={date} seat={seat} online={online} />
-      )}
       {more && (
         <div className="steps">
           {access(j.access, from)}
@@ -513,6 +570,9 @@ function Card({ j, active, choose, from, to, date, seat }) {
           {access(j.finish, to)}
           <p>Check operator changes before travel. Transfers are estimated.</p>
         </div>
+      )}
+      {active && j.path.length > 0 && (
+        <JourneyTickets path={j.path} date={date} seat={seat} online={online} />
       )}
     </article>
   );
@@ -567,7 +627,7 @@ function App() {
     [results, show] = useState(null),
     [journey, select] = useState(null),
     [sort, order] = useState(filters[0]),
-    [saved, save] = useState(() => stored("railmy", []));
+    [saved, save] = useState(() => stored("railmy", []).filter(validTrip));
   useEffect(() => {
     if (pane.current) {
       pane.current.scrollTop = 0;
@@ -607,12 +667,12 @@ function App() {
     if (!nextEnds.some((k) => S[k]?.lines.includes("EC"))) setEcrl("Any");
     if (i === 0 && boardStations.includes(n)) changeStation(n);
     setEnds(nextEnds);
-    if (S[n]) {
+    if (S[n] && !S[n].future) {
       setFocus(n);
       if (mode < 2) setMode(kl[n] ? 1 : 0);
     }
   }
-  function search(pair = ends, resetTime = false) {
+  function search(pair = ends, resetTime = false, excluded = hidden) {
     clear();
     if (!pair[0] || !pair[1]) {
       open(pair[0] ? 1 : 0);
@@ -629,6 +689,8 @@ function App() {
     setSearched(requested);
     nav(0);
     setEnds(pair);
+    if (boardStations.includes(pair[0])) changeStation(pair[0]);
+    if (pair !== ends) setSeat("Any");
     const preference = "Earliest arrival";
     order(preference);
     const kind = pair === ends ? ecrl : "Any";
@@ -637,8 +699,8 @@ function App() {
       ...pair,
       requested.date,
       requested.time,
-      hidden,
-      seat,
+      excluded,
+      pair === ends ? seat : "Any",
       kind,
       preference,
     );
@@ -669,10 +731,15 @@ function App() {
     }
   }
   const current = S[focus];
+  const stationRows =
+    modal === "station" && current
+      ? upcoming(focus, date, time).filter(({ t }) => !hidden.includes(t.l))
+      : [];
   return (
     <>
       <header>
         <button
+          aria-label="RailMY home"
           className="brand"
           onClick={() => {
             clear();
@@ -681,12 +748,16 @@ function App() {
             setEcrl("Any");
             setSeat("Any");
             setEnds(["", ""]);
+            setDate("");
+            setTime("");
+            changeStation("KL Sentral");
+            setHidden([]);
           }}
         >
           <img src="/railmy.svg" alt="" width="43" height="30" />
           Rail<span>MY</span>
         </button>
-        <nav>
+        <nav aria-label="RailMY">
           {["Journey planner", "Network map", "Saved trips"].map((text, i) => {
             return (
               <button
@@ -698,6 +769,7 @@ function App() {
                   nav(i);
                 }}
               >
+                {[<Route />, <MapIcon />, <Bookmark />][i]}
                 {text}
               </button>
             );
@@ -712,7 +784,10 @@ function App() {
           aria-label={companion.prefs.language === "ms" ? "Profil" : "Profile"}
           onClick={() => companion.open("settings")}
         >
-          {companion.prefs.language === "ms" ? "Profil" : "Profile"}
+          <UserRound />
+          <span>
+            {companion.prefs.language === "ms" ? "Profil" : "Profile"}
+          </span>
           {companion.plus && (
             <b className="plusBadge" aria-label="RailMY+">
               +
@@ -736,17 +811,28 @@ function App() {
                 <>
                   <h1>Saved trips</h1>
                   {!saved.length ? (
-                    <p>
-                      Use the bookmark on a journey search to save the route
-                      here.
-                    </p>
+                    <div className="emptySaved">
+                      <Bookmark />
+                      <h2>No saved trips yet</h2>
+                      <p>
+                        Tap the bookmark on a journey to find it here next time.
+                      </p>
+                      <button className="primary" onClick={() => nav(0)}>
+                        Plan a journey <ArrowRight />
+                      </button>
+                    </div>
                   ) : (
                     saved.map((k) => (
                       <div key={k} className="between saved">
                         <button onClick={() => search(k.split("|"), true)}>
-                          {k.split("|").join(" → ")}
+                          <span className="tripTitle">
+                            {k.split("|").map((n) => (
+                              <span key={n}>{n}</span>
+                            ))}
+                          </span>
                         </button>
                         <button
+                          aria-label={"Remove " + k.split("|").join(" to ")}
                           title="Remove saved trip"
                           onClick={() => bookmark(k)}
                         >
@@ -774,14 +860,31 @@ function App() {
                       />
                     </button>
                   </div>
-                  <h2 className="tripTitle">
-                    {from} → {to}
-                  </h2>
+                  <h1 className="tripTitle">
+                    <span>{from}</span>
+                    <span>{to}</span>
+                  </h1>
                   <p>
-                    {date} · From {time} MYT
+                    {new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    })}{" "}
+                    · From {time} MYT
                     {searched.adjusted && " · Past time updated to now"}
                   </p>
-                  {hidden.length > 0 && <p>Your search skips hidden lines.</p>}
+                  {hidden.length > 0 && (
+                    <button
+                      className="minor restoreLines"
+                      onClick={() => {
+                        setHidden([]);
+                        search(ends, false, []);
+                      }}
+                    >
+                      Search again with all lines
+                    </button>
+                  )}
                   {results.length ? (
                     <>
                       <select
@@ -854,7 +957,7 @@ function App() {
                       )}
                     </>
                   ) : (
-                    <p>
+                    <p role="status">
                       {ecrl === "Express" &&
                         "No Express connection found. Try All ECRL. "}
                       No journeys found. Try an earlier time, another date or
@@ -864,13 +967,16 @@ function App() {
                 </>
               ) : (
                 <>
-                  <h1>Plan a journey</h1>
-                  <button
-                    className="minor nearbyAction"
-                    onClick={() => companion.open("location")}
-                  >
-                    <MapPin size={16} /> Nearby stations
-                  </button>
+                  <div className="plannerHeading">
+                    <h1>Plan a journey</h1>
+                    <button
+                      className="minor nearbyAction"
+                      aria-label="Nearby stations"
+                      onClick={() => companion.open("location")}
+                    >
+                      <Navigation aria-hidden="true" /> Nearby
+                    </button>
+                  </div>
                   <div className="fields">
                     {["From", "To"].map((label, i) => (
                       <button
@@ -898,6 +1004,7 @@ function App() {
                       onClick={() => {
                         clear();
                         setEnds([to, from]);
+                        if (boardStations.includes(to)) changeStation(to);
                       }}
                     >
                       <ArrowUpDown size={18} />
@@ -999,15 +1106,25 @@ function App() {
                       </option>
                     </select>
                   )}
+                  {hidden.length > 0 && (
+                    <button
+                      className="minor restoreLines"
+                      onClick={() => setHidden([])}
+                    >
+                      {hidden.length} {hidden.length === 1 ? "line" : "lines"}{" "}
+                      hidden · Show all
+                    </button>
+                  )}
                   <button className="primary" onClick={() => search()}>
-                    <Search /> Find journeys
+                    Find journeys <ArrowRight />
                   </button>
-                  {error && <p>{error}</p>}
+                  {error && <p role="alert">{error}</p>}
                 </>
               )}
             </div>
             {tab === 0 && !results && (
               <Departures
+                key={station + date}
                 {...{ date, time, station, hidden }}
                 change={changeStation}
               />
@@ -1028,7 +1145,12 @@ function App() {
           }}
           journey={tab === 0 ? journey : null}
           {...{ mode, setMode, hidden, focus, pick, from, to }}
-          gps={companion.tripFix ?? companion.gps}
+          gps={
+            companion.tripFix ??
+            (companion.clock - companion.gps?.at <= 60000
+              ? companion.gps
+              : null)
+          }
           openSearch={() => open(2)}
         />
       </main>
@@ -1068,7 +1190,7 @@ function App() {
         <Find
           which={modal}
           choose={(n) => {
-            if (modal === 2 && S[n]) {
+            if (S[n]?.future || (modal === 2 && S[n])) {
               if (mode < 2) setMode(kl[n] ? 1 : 0);
               pick(n);
             } else assign(n, modal === 2 ? 1 : modal);
@@ -1105,7 +1227,12 @@ function App() {
                   ? " · Express / Transit"
                   : " · Transit"
                 : ""}{" "}
-              <a target="_blank" rel="noreferrer" href={booking(l)}>
+              <a
+                aria-label={"Visit " + lines[l][1]}
+                target="_blank"
+                rel="noreferrer"
+                href={booking(l)}
+              >
                 <ExternalLink size={16} />
               </a>
             </div>
@@ -1142,16 +1269,18 @@ function App() {
                 Departures · {date} from {time}
               </summary>
               <p>Check availability and service updates with the operator.</p>
-              {upcoming(focus, date, time)
-                .slice(0, 20)
-                .map(({ t, d }) => (
-                  <p key={t.l + t.id}>
-                    {fmt(d)} · {t.kind} {t.id} → {t.calls.at(-1)[0]}
-                    {t.end && date.replaceAll("-", "") > t.end
-                      ? " (estimated)"
-                      : ""}
-                  </p>
-                ))}
+              {stationRows.slice(0, 20).map(({ t, d, estimated }) => (
+                <p key={t.l + t.id}>
+                  {fmt(d)} · {t.kind} {t.id} → {t.calls.at(-1)[0]}
+                  {estimated ? " (estimated)" : ""}
+                </p>
+              ))}
+              {!stationRows.length && (
+                <p>
+                  No more scheduled departures for the visible lines on this
+                  date.
+                </p>
+              )}
               {current.lines.some((l) =>
                 ["ERL", "Rapid KL"].includes(operator(l)),
               ) && <p>Use Find journeys for estimated departure times.</p>}
@@ -1178,7 +1307,10 @@ function App() {
     </>
   );
 }
-Object.assign(places, stored("places", {}));
+for (const [name, coords] of Object.entries(stored("places", {}))) {
+  if (validPlace(name, coords) && !Object.hasOwn(places, name))
+    places[name] = coords;
+}
 const root = document.getElementById("root");
 root.addEventListener("click", onControlClick, true);
 createRoot(root).render(<App />);

@@ -6,7 +6,7 @@ export function departuresResponse(url) {
   const query = new URL(url).searchParams;
   const station = query.get("station");
   const date = query.get("date") ?? today();
-  const time = query.get("time") ?? now();
+  const time = query.get("time") ?? (date > today() ? "00:00" : now());
   const requested = Date.parse(date + "T00:00:00Z");
   if (
     !station ||
@@ -24,13 +24,12 @@ export function departuresResponse(url) {
   }
   const rows = upcoming(station, date, time)
     .slice(0, 10)
-    .map(({ t, d }) => ({
+    .map(({ t, d, estimated }) => ({
       line: t.l,
       train: t.id,
       destination: t.calls.at(-1)[0],
       departure: new Date(mytInstant(date, d)).toISOString(),
-      status:
-        t.end && date.replaceAll("-", "") > t.end ? "ESTIMATED" : "SCHEDULED",
+      status: estimated ? "ESTIMATED" : "SCHEDULED",
     }));
   return Response.json(
     {

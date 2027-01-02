@@ -88,40 +88,6 @@
   display: grid;
   gap: 0.55rem;
 }
-html[data-rail-theme="dark"],
-html[data-rail-theme="amoled"] {
-  color-scheme: dark;
-  --paper: #18252d;
-  --muted: #bdd0db;
-  --border: #455762;
-  --ink: #eaf3fa;
-  --accent: #8cd6ff;
-}
-html[data-rail-theme="amoled"] {
-  --paper: #000;
-}
-html:is([data-rail-theme="dark"], [data-rail-theme="amoled"])
-  :is(
-    .inner,
-    .dialog,
-    .bento .inner,
-    .map,
-    .floating,
-    .card,
-    .railTicket,
-    .ticketChoices button
-  ) {
-  background: var(--paper);
-  color: var(--ink);
-}
-html:is([data-rail-theme="dark"], [data-rail-theme="amoled"])
-  :is(header, .brand, .primary) {
-  background: #0a2339;
-  color: #fff;
-}
-html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) main.bento {
-  background: var(--paper);
-}
 @media (max-width: 600px) {
   header .appTools:not(.railAccount) {
     margin-left: auto;

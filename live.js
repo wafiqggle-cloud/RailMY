@@ -1,6 +1,10 @@
 import bindings from "gtfs-realtime-bindings";
 export const feed =
   "https://api.data.gov.my/gtfs-realtime/vehicle-position/ktmb/";
+// The protobuf prototype supplies zero for omitted enums. Only an explicit
+// EMPTY report may be displayed as an empty train.
+const optional = (record, key) =>
+  record && Object.hasOwn(record, key) ? record[key] : null;
 export function decode(data, now = Date.now(), maxAge = 180000) {
   const snapshot = bindings.transit_realtime.FeedMessage.decode(
     new Uint8Array(data),
@@ -25,9 +29,9 @@ export function decode(data, now = Date.now(), maxAge = 180000) {
         lng,
         at,
         stopId: v.stopId || null,
-        stopStatus: v.currentStatus ?? null,
-        occupancy: v.occupancyStatus ?? null,
-        direction: v.trip?.directionId ?? null,
+        stopStatus: optional(v, "currentStatus"),
+        occupancy: optional(v, "occupancyStatus"),
+        direction: optional(v.trip, "directionId"),
       },
     ];
   });
@@ -56,7 +60,8 @@ export function setup(server) {
 }
 
 export function freshness(at, now = Date.now()) {
-  if (!at || at > now + 30000 || now - at > 900000) return "UNAVAILABLE";
+  if (!Number.isFinite(at) || at <= 0 || at > now + 30000 || now - at > 900000)
+    return "UNAVAILABLE";
   return now - at > 180000 ? "STALE" : "LIVE";
 }
 export const occupancyLabels = [

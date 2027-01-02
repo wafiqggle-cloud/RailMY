@@ -1,3 +1,14 @@
+export function validFix(coords, accuracy) {
+  return (
+    Array.isArray(coords) &&
+    coords.length === 2 &&
+    coords.every(Number.isFinite) &&
+    Math.abs(coords[0]) <= 90 &&
+    Math.abs(coords[1]) <= 180 &&
+    Number.isFinite(accuracy) &&
+    accuracy >= 0
+  );
+}
 // Only accept a fresh measurement from the current foreground watch.
 export function watchJourneyGps(onFix, onStatus) {
   const geo = navigator.geolocation;
@@ -32,9 +43,15 @@ export function watchJourneyGps(onFix, onStatus) {
         const age = Date.now() - timestamp;
         if (!Number.isFinite(age) || age < -5000 || age >= 30000)
           return stale();
+        const point = [coords.latitude, coords.longitude];
+        if (!validFix(point, coords.accuracy)) {
+          onFix(null);
+          onStatus("GPS signal unavailable");
+          return;
+        }
         onStatus("");
         onFix({
-          coords: [coords.latitude, coords.longitude],
+          coords: point,
           accuracy: coords.accuracy,
           at: timestamp,
         });

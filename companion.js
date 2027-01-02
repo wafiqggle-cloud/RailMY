@@ -1,3 +1,4 @@
+import { validFix } from "./journeyGps.js";
 import { S, fmt } from "./engine.js";
 
 const dayMs = 86400000;
@@ -56,7 +57,11 @@ export function stopsFor(tracking) {
   );
 }
 export function progress(tracking, coords, accuracy) {
-  if (tracking.status !== "active" || accuracy > 100 || !coords)
+  if (
+    tracking.status !== "active" ||
+    accuracy > 100 ||
+    !validFix(coords, accuracy)
+  )
     return tracking;
   const stops = stopsFor(tracking);
   const next = stops[tracking.index + 1];

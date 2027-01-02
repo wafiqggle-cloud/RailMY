@@ -66,8 +66,8 @@ export const places = {
 };
 export const UTP = Object.keys(places)[0];
 export const nearby = (n) => {
-  if (S[n]) return [{ n, m: 0 }];
-  if (!(n in places)) return [];
+  if (Object.hasOwn(S, n)) return S[n].future ? [] : [{ n, m: 0 }];
+  if (!Object.hasOwn(places, n)) return [];
 
   const [a, b] = places[n];
   return Object.entries(S)
@@ -285,8 +285,9 @@ export function plan(
   preference = "Recommended",
 ) {
   const origin = nearby(from),
-    dest = nearby(to),
-    board = departures(date, hidden, seat, ecrl);
+    dest = nearby(to);
+  if (!origin.length || !dest.length || from === to) return [];
+  const board = departures(date, hidden, seat, ecrl);
   const [h, m] = time.split(":").map(Number),
     begin = h * 60 + m;
   const direct = links.find(
@@ -485,9 +486,26 @@ export function plan(
   return options.sort((a, b) => compare(a, b, preference));
 }
 
+// GTFS times may exceed 24:00. Match the calendar day of boarding, while
+// keeping the service date for exceptions and the validity of the timetable.
 export function upcoming(n, date, time) {
   const [h, m] = time.split(":").map(Number);
-  return (departures(date, [], "Any")[n] || [])
-    .filter((x) => !x.t.freq?.length && x.day === 0 && x.d >= h * 60 + m)
-    .sort((a, b) => a.d - b.d);
+  const start = h * 60 + m;
+  const rows = [];
+  for (const t of T) {
+    if (t.freq?.length) continue;
+    for (let i = 0; i < t.calls.length - 1; i++) {
+      const [station, , minutes] = t.calls[i];
+      if (station !== n) continue;
+      const day = -Math.floor(minutes / 1440);
+      const d = minutes + day * 1440;
+      if (d < start || !service(t, date, day)) continue;
+      const serviceDay = new Date(Date.parse(date) + day * 86400000)
+        .toISOString()
+        .slice(0, 10)
+        .replaceAll("-", "");
+      rows.push({ t, i, d, day, estimated: !!(t.end && serviceDay > t.end) });
+    }
+  }
+  return rows.sort((a, b) => a.d - b.d);
 }

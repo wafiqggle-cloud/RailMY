@@ -80,6 +80,7 @@ const Original = memo(function Original({ hidden, highlight }) {
     for (const el of div.current.querySelectorAll("[data-line]")) {
       let l = el.dataset.line;
       el.setAttribute("aria-label", lines[l][1]);
+      el.style.pointerEvents = hidden.includes(l) ? "none" : "";
       el.style.opacity = hidden.includes(l)
         ? 0
         : highlight.length && !highlight.includes(l)
@@ -304,7 +305,10 @@ function Geo({
           if (!response.ok) throw Error();
           points = decode(await response.arrayBuffer(), Date.now(), 900000);
         } catch {
-          const r = await fetch("/api/positions");
+          if (!active) return;
+          const r = await fetch("/api/positions", {
+            signal: AbortSignal.timeout(9000),
+          });
           if (!r.ok) throw Error();
           points = await r.json();
         }

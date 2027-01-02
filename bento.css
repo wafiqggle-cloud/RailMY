@@ -1,6 +1,6 @@
 /* The planner and departure board scroll together, independently of the map. */
 .bento {
-  background: #edf2f6;
+  background: var(--paper);
 }
 .bento aside {
   background: transparent;
@@ -47,15 +47,15 @@
 .railTiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 .railTiles button {
   position: relative;
   overflow: hidden;
   min-width: 0;
   height: clamp(98px, 13dvh, 130px);
-  background: var(--tint);
-  color: #0a2339;
+  background: var(--surface);
+  color: var(--ink);
   container-type: inline-size;
   border-radius: var(--panel);
   align-items: flex-start;
@@ -64,26 +64,26 @@
   gap: 3px;
   padding: 14px 16px 0;
   text-align: left;
-  box-shadow: inset 0 0 0 1px #15273b0c;
+  border: 1px solid var(--border);
 }
 .railTiles strong {
   font-size: 16px;
   letter-spacing: -0.4px;
-  font-weight: 735;
+  font-weight: 620;
 }
 .railTiles small {
   margin: 0;
   line-height: 1.25;
   font-size: 12px;
   font-weight: 550;
-  color: #354956;
+  color: var(--muted);
 }
 .railTiles button > svg:first-of-type {
   position: absolute;
   top: 13px;
   right: 14px;
-  color: var(--tone);
-  stroke-width: 2.2;
+  color: var(--muted);
+  stroke-width: 1.6;
 }
 .railTiles .stock {
   position: absolute;
@@ -94,11 +94,13 @@
   pointer-events: none;
 }
 .railTiles button[aria-pressed="true"] {
+  background: var(--tint);
+  color: #0a2339;
   outline: 2px solid var(--tone);
   outline-offset: -2px;
 }
 .railTiles button:hover {
-  color: var(--tone);
+  border-color: var(--tone);
 }
 .railTiles button:focus-visible {
   outline: 3px solid var(--accent);
@@ -107,7 +109,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .railTiles .stock {
     transition: transform 0.28s ease-out;
-    transform: translateX(6%);
+    transform: translateX(3px);
   }
   .railTiles button:is(:hover, [aria-pressed="true"]) .stock {
     transform: none;
@@ -263,13 +265,13 @@
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  border-radius: var(--pill);
+  border-radius: 12px;
   padding: 3px;
 }
 .orbit button {
   width: 38px;
   height: 38px;
-  border-radius: var(--pill);
+  border-radius: 8px;
   gap: 5px;
 }
 .orbit button:hover {
