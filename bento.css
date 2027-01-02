@@ -107,7 +107,8 @@
   outline-offset: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .railTiles .stockRun {
+  .railTiles .stockRun,
+  .fleetPicker[open] .stockRun {
     will-change: transform;
     animation: train-pass var(--cycle) linear 650ms infinite;
   }
@@ -582,7 +583,7 @@
   width: 100%;
   height: auto;
   max-height: 52px;
-  transform: translateX(12px);
+  overflow: hidden;
 }
 .fleetEnds {
   color: #32485d;
@@ -593,14 +594,6 @@
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .fleetOptions .stock {
-    transition: transform 0.25s ease-out;
-  }
-  .fleetOptions button:is(:hover, :focus-visible) .stock {
-    transform: translateX(0);
-  }
-}
 @media (max-width: 520px) {
   .fleetOptions {
     padding-inline: 10px;
@@ -608,9 +601,6 @@
   }
   .fleetOptions button {
     padding: 10px 8px;
-  }
-  .fleetOptions .stock {
-    transform: translateX(8px);
   }
   .fleetName {
     font-size: 14px;

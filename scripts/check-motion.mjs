@@ -52,9 +52,8 @@ try {
     [110, 165, 220, 275].map((ms) => ["tile-arrive", ms]),
   );
   // Inspect the real CSS timeline at the beginning, midpoint and seam.
-  const trains = await page
-    .locator(".railTiles .stockRun")
-    .evaluateAll((runs) =>
+  const checkPasses = (selector) =>
+    page.locator(selector + " .stockRun").evaluateAll((runs) =>
       runs.map((run) => {
         const pass = run
           .getAnimations()
@@ -73,7 +72,9 @@ try {
         return middle < start - 60 && Math.abs(end - start) < 0.1;
       }),
     );
-  assert.deepEqual(trains, Array(6).fill(true));
+  const rapid = page.locator('.railTiles button[aria-haspopup="dialog"]');
+  assert.equal(await rapid.locator(".stockRun").count(), 0);
+  assert.deepEqual(await checkPasses(".railTiles"), Array(3).fill(true));
   const swap = button("Swap stations");
   await swap.hover({ position: { x: 34, y: 16 } });
   await page.waitForFunction(() =>
@@ -146,10 +147,22 @@ try {
   assert(await button("Close panel").isVisible());
   await page.keyboard.press("Escape");
   await closed(".panel");
-  await page.locator(".railTiles button").last().click();
+  await rapid.click();
   await page.locator(".fleetPicker[open]").waitFor();
+  await page
+    .locator(".fleetOptions button")
+    .last()
+    .evaluate((n) => Promise.all(n.getAnimations().map((a) => a.finished)));
+  assert.deepEqual(await checkPasses(".fleetOptions"), Array(8).fill(true));
   await page.keyboard.press("Escape");
   await closed(".fleetPicker");
+  const panelStill = () =>
+    page
+      .locator(".fleetOptions .stockRun")
+      .evaluateAll((runs) =>
+        runs.every((run) => run.getAnimations().length === 0),
+      );
+  assert(await panelStill());
   await button("Saved trips").click();
   await button("Journey planner").click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -226,6 +239,12 @@ try {
     0,
   );
   assert(await modeAligned());
+  await rapid.click();
+  assert(await panelStill());
+  await page.locator(".fleetOptions button").first().click();
+  await closed(".fleetPicker");
+  assert.equal(await rapid.getAttribute("aria-pressed"), "true");
+  assert.equal(await rapid.locator(".stockRun").count(), 0);
   await button("From").click();
   await page.keyboard.press("Escape");
   await closed("dialog.dialog");

@@ -73,7 +73,7 @@ export function RapidChoices({ active, select, dismiss }) {
                 {service.name}
                 {active === service && <Check size={15} />}
               </span>
-              <RollingStock name={id} />
+              <RollingStock moving name={id} />
               <span className="fleetEnds">{service.terminals.join(" – ")}</span>
             </button>
           );
@@ -138,7 +138,7 @@ export default function RailTiles({ active, choose }) {
                 {service.future ? " + " + service.future + " future" : ""}
               </small>
               {selected ? <Check /> : <ArrowUpRight />}
-              <RollingStock moving name={route?.ids[0] || name} />
+              <RollingStock moving={!isRapid} name={route?.ids[0] || name} />
             </button>
           );
         })}
