@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onControlClick } from "./motion.js";
+import { onControlClick, onControlDown, dismissDialog } from "./motion.js";
 import {
   home,
   camera,
@@ -127,4 +127,82 @@ test("motion works for new buttons, cancels on repeat and respects reduced motio
   control.disabled = true;
   onControlClick(event);
   assert.equal(calls.length, 4);
+});
+
+test("a held press releases once, a quick tap gets feedback, and another press cancels it", (t) => {
+  const original = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  let plays = 0,
+    cancels = 0;
+  const control = {
+    matches: (s) => s === "button",
+    querySelector: () => null,
+    animate() {
+      plays++;
+      return {
+        cancel() {
+          cancels++;
+        },
+      };
+    },
+  };
+  const event = {
+    target: { closest: () => control },
+    isPrimary: true,
+    detail: 1,
+  };
+  onControlDown({ ...event, timeStamp: 0 });
+  onControlClick({ ...event, timeStamp: 140 });
+  assert.equal(plays, 0);
+  onControlDown({ ...event, timeStamp: 200 });
+  onControlClick({ ...event, timeStamp: 220 });
+  assert.equal(plays, 1);
+  onControlDown({ ...event, timeStamp: 235 });
+  assert.equal(cancels, 1);
+});
+
+test("repeated dismissal never double closes a dialog or closes a replacement", (t) => {
+  const original = globalThis.window;
+  let reduce = false;
+  globalThis.window = { matchMedia: () => ({ matches: reduce }) };
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  let count = 0;
+  const animations = [];
+  const dialog = {
+    open: true,
+    isConnected: true,
+    classList: { contains: () => false },
+    dataset: {},
+    animate() {
+      const a = {};
+      animations.push(a);
+      return a;
+    },
+  };
+  const close = () => {
+    count++;
+    dialog.open = false;
+  };
+  dismissDialog(dialog, close);
+  dismissDialog(dialog, close);
+  assert.equal(animations.length, 1);
+  animations[0].onfinish();
+  assert.equal(count, 1);
+  dialog.open = true;
+  dismissDialog(dialog, close);
+  dialog.isConnected = false;
+  animations[1].oncancel();
+  assert.equal(count, 1);
+  dialog.isConnected = true;
+  reduce = true;
+  dismissDialog(dialog, close);
+  assert.equal(count, 2);
+  assert.equal(animations.length, 2);
 });

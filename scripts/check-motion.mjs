@@ -1,0 +1,150 @@
+// Run with a production build via npm run preview.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  args: ["--no-sandbox"],
+});
+const errors = [];
+try {
+  const page = await browser.newPage({
+    reducedMotion: "no-preference",
+    viewport: { width: 1280, height: 800 },
+  });
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.setFixedTime(new Date("2027-01-02T00:22:00Z"));
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const closed = (selector) =>
+    page.locator(selector).waitFor({ state: "hidden" });
+  await page.goto(
+    new URL("?view=planner", process.env.URL || "http://localhost:4173").href,
+  );
+  await page.locator(".boardRow").first().waitFor();
+  // Record animation starts instead of relying on specific frame timings.
+  await page.evaluate(() => {
+    window.effects = [];
+    for (const type of ["animationstart", "transitionrun"])
+      document.addEventListener(
+        type,
+        (e) => {
+          window.effects.push([
+            e.animationName || e.propertyName,
+            e.pseudoElement,
+          ]);
+        },
+        true,
+      );
+  });
+  const select = page.locator(".boardTitle select");
+  if (
+    await select.evaluate(
+      (n) => getComputedStyle(n).appearance === "base-select",
+    )
+  ) {
+    // Picker transitions live in the browser's shadow tree. Read the
+    // visible picker directly rather than relying on DOM event bubbling.
+    await select.evaluate((n) => {
+      window.pickerSamples = [];
+      function sample() {
+        const style = getComputedStyle(n, "::picker(select)");
+        if (n.matches(":open"))
+          window.pickerSamples.push(Number(style.opacity));
+        if (window.pickerSamples.at(-1) !== 1 && n.isConnected)
+          requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    await select.click();
+    await page.waitForFunction(() => window.pickerSamples.at(-1) === 1);
+    assert(await page.evaluate(() => window.pickerSamples.some((v) => v < 1)));
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.notEqual(await select.inputValue(), "KL Sentral");
+    await select.selectOption("KL Sentral");
+  }
+  const row = page.locator("button.boardRow").first();
+  await row.click();
+  await page.locator(".calls").waitFor();
+  await row.evaluate((b) => {
+    b.click();
+    setTimeout(() => b.click(), 45);
+  });
+  await page.waitForTimeout(360);
+  assert.equal(await row.getAttribute("aria-expanded"), "true");
+  assert(await page.locator(".calls").isVisible());
+  await row.click();
+  await closed(".calls");
+  await button("View all").click();
+  await page.waitForFunction(
+    () => document.querySelectorAll("button.boardRow").length > 4,
+  );
+  await button("Show less").click();
+  await page.waitForFunction(
+    () => document.querySelectorAll("button.boardRow").length === 4,
+  );
+  await button("Layers").click();
+  await button("Close panel").click();
+  await button("Layers").click();
+  await page.waitForTimeout(280);
+  assert(await button("Close panel").isVisible());
+  await page.keyboard.press("Escape");
+  await closed(".panel");
+  await page.locator(".railTiles button").last().click();
+  await page.locator(".fleetPicker[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await closed(".fleetPicker");
+  await button("Saved trips").click();
+  await button("Journey planner").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Profile").click();
+  const group = page
+    .locator(".profileGroup")
+    .filter({ has: page.locator("select") })
+    .first();
+  await group.locator("summary").click();
+  const language = group.locator("select").first();
+  await language.waitFor();
+  if (
+    await language.evaluate(
+      (n) => getComputedStyle(n).appearance === "base-select",
+    )
+  ) {
+    await language.click();
+    await page.waitForFunction(
+      () => !!document.querySelector("dialog select:open"),
+    );
+    await page.keyboard.press("Escape");
+    assert(await page.locator(".dialog").isVisible());
+  }
+  await group.locator("summary").click();
+  await language.waitFor({ state: "hidden" });
+  await button("Close").click();
+  await closed("dialog.dialog");
+  const effects = await page.evaluate(() => window.effects);
+  const names = new Set(effects.map(([key]) => key));
+  console.log("Transitions:", [...names]);
+  for (const name of [
+    "grid-template-rows",
+    "reveal",
+    "sheet-in",
+    "backdrop-in",
+  ])
+    assert(names.has(name), name);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    window.effects = [];
+  });
+  await button("From").click();
+  await page.keyboard.press("Escape");
+  await closed("dialog.dialog");
+  assert.deepEqual(await page.evaluate(() => window.effects), []);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Menus, rapid reversals, keyboard controls, mobile sheets and reduced motion passed",
+  );
+} finally {
+  console.log(errors);
+  await browser.close();
+}

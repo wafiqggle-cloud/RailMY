@@ -23,7 +23,7 @@ header .railAccount {
 }
 header nav button.active {
   background: transparent;
-  box-shadow: inset 0 -3px var(--yellow);
+  position: relative;
   border-radius: 0;
   color: white;
   font-weight: 600;

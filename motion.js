@@ -2,6 +2,41 @@
 // Direct manipulation gets a short press, then a longer, non-bouncing release.
 const landing = "cubic-bezier(.16,1,.3,1)";
 const running = new WeakMap();
+const presses = new WeakMap();
+export const reducedMotion = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// A native dialog stays in the top layer through its short exit. Only explicit
+// dismissals wait for this; choosing an item always takes effect immediately.
+export function dismissDialog(dialog, close) {
+  if (!dialog?.open || dialog.dataset.closing) return;
+  if (reducedMotion() || !dialog.animate) return close();
+  dialog.dataset.closing = "true";
+  const mobile =
+    dialog.classList.contains("dialog") &&
+    window.matchMedia("(max-width: 780px)").matches;
+  const end = mobile ? "translateY(28px)" : "translateY(6px) scale(.986)";
+  const exit = dialog.animate(
+    [
+      { opacity: 1, transform: "none" },
+      { opacity: 0, transform: end },
+    ],
+    { duration: 145, easing: "cubic-bezier(.35,0,.7,.45)" },
+  );
+  function done() {
+    delete dialog.dataset.closing;
+    if (dialog.isConnected && dialog.open) close();
+  }
+  exit.onfinish = exit.oncancel = done;
+}
+
+export function onControlDown(event) {
+  const el = event.target.closest("button, [role=button], summary, a[href]");
+  if (el && event.isPrimary) {
+    running.get(el)?.cancel();
+    presses.set(el, event.timeStamp);
+  }
+}
 function play(el, frames, duration) {
   if (!el?.animate) return;
   running.get(el)?.cancel();
@@ -13,35 +48,35 @@ function play(el, frames, duration) {
 }
 
 export function onControlClick(event) {
-  const control = event.target.closest("button, [role=button]");
-  if (
-    !control ||
-    control.disabled ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return;
+  const control = event.target.closest(
+    "button, [role=button], summary, a[href]",
+  );
+  if (!control || control.disabled || reducedMotion()) return;
   if (control.matches(".node,.nationalStop")) {
     play(control.querySelector("circle"), [{ scale: 1.35 }, { scale: 1 }], 250);
     return;
   }
-  if (!control.matches("button")) return;
+  if (
+    !control.matches("button") &&
+    !control.matches("summary, a[href], [role=button]")
+  )
+    return;
   const item = control.matches(
-    ".card,.boardRow,.fields button:not(.swap),.panel>button,.options button",
+    "summary,.card,.boardRow,.fields button:not(.swap),.panel>button,.options button,.railTiles button,.profileItem,.primary,.saved button:first-child",
   );
-  play(
-    control,
-    [
-      {
-        scale: item
-          ? 0.985
-          : control.matches(".square,.swap,.orbit button")
-            ? 0.91
-            : 0.96,
-      },
-      { scale: 1 },
-    ],
-    item ? 200 : 245,
-  );
+  const pressed = item
+    ? 0.985
+    : control.matches(".square,.swap,.orbit button")
+      ? 0.92
+      : 0.96;
+  const frames = [{ scale: pressed }, { scale: 1 }];
+  // No :active frame is painted for keyboard and very short taps.
+  if (event.detail === 0) frames.unshift({ scale: 1 });
+  const started = presses.get(control);
+  presses.delete(control);
+  // A held press already has a CSS release. Only supplement fast taps.
+  if (!event.detail || started === undefined || event.timeStamp - started < 75)
+    play(control, frames, item ? 200 : 230);
   const icon = control.querySelector("svg:not(.stock)");
   if (control.matches(".swap")) {
     play(icon, [{ rotate: "-180deg" }, { rotate: "0deg" }], 360);

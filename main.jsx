@@ -61,7 +61,8 @@ import JourneyMapPopup, { JourneyTerrain } from "./JourneyMapPopup.jsx";
 import JourneyTickets from "./JourneyTickets";
 import { AppTools } from "./AppTools";
 import { useAppState } from "./appState";
-import { onControlClick } from "./motion.js";
+import { dismissDialog, onControlClick, onControlDown } from "./motion.js";
+import { Fold, useTabMotion } from "./Motion.jsx";
 const boardStations = Object.keys(S)
   .filter(
     (n) =>
@@ -167,6 +168,41 @@ function Departures({ date, time, station, change, hidden }) {
     date && time
       ? upcoming(station, date, time).filter(({ t }) => !hidden.includes(t.l))
       : [];
+  const renderRow = ({ t, d, i, day }) => {
+    const key = station + t.l + t.id + d,
+      active = detail === key;
+    return (
+      <React.Fragment key={key}>
+        <button
+          className="boardRow"
+          aria-expanded={active}
+          onClick={() => expand(active ? null : key)}
+        >
+          <time>{fmt(d)}</time>
+          <span>{t.calls.at(-1)[0]}</span>
+          <code>
+            {t.l === "EC" && <span>{t.kind} </span>}
+            {t.id}
+          </code>
+        </button>
+        <Fold open={active}>
+          {() => (
+            <div className="calls">
+              <strong>
+                {lines[t.l][1]} {t.kind}
+              </strong>
+              {t.calls.slice(i + 1).map(([n, a]) => (
+                <div key={n}>
+                  <time>{fmt(a + day * 1440)}</time>
+                  {n}
+                </div>
+              ))}
+            </div>
+          )}
+        </Fold>
+      </React.Fragment>
+    );
+  };
   const rows = all.slice(0, expanded ? all.length : limit);
   const estimated = rows.some((row) => row.estimated);
   return (
@@ -197,39 +233,8 @@ function Departures({ date, time, station, change, hidden }) {
           <span>Destination</span>
           <span>Train</span>
         </div>
-        {rows.map(({ t, d, i, day }) => {
-          const key = station + t.l + t.id + d,
-            active = detail === key;
-          return (
-            <React.Fragment key={key}>
-              <button
-                className="boardRow"
-                aria-expanded={active}
-                onClick={() => expand(active ? null : key)}
-              >
-                <time>{fmt(d)}</time>
-                <span>{t.calls.at(-1)[0]}</span>
-                <code>
-                  {t.l === "EC" && <span>{t.kind} </span>}
-                  {t.id}
-                </code>
-              </button>
-              {active && (
-                <div className="calls">
-                  <strong>
-                    {lines[t.l][1]} {t.kind}
-                  </strong>
-                  {t.calls.slice(i + 1).map(([n, a]) => (
-                    <div key={n}>
-                      <time>{fmt(a + day * 1440)}</time>
-                      {n}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </React.Fragment>
-          );
-        })}
+        {all.slice(0, limit).map(renderRow)}
+        <Fold open={expanded}>{() => all.slice(limit).map(renderRow)}</Fold>
         {!rows.length && (
           <p>
             No more fixed departures for this date. Try another time or station.
@@ -258,6 +263,7 @@ function Departures({ date, time, station, change, hidden }) {
 }
 function Dialog({ title, close, children }) {
   const ref = useRef(null);
+  const dismiss = () => dismissDialog(ref.current, close);
   React.useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
@@ -274,7 +280,7 @@ function Dialog({ title, close, children }) {
       }}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        dismiss();
       }}
       onClick={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -285,12 +291,12 @@ function Dialog({ title, close, children }) {
           e.clientY < r.top ||
           e.clientY > r.bottom
         )
-          close();
+          dismiss();
       }}
     >
       <div className="between">
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label="Close" onClick={dismiss}>
           <X />
         </button>
       </div>
@@ -520,57 +526,61 @@ function Card({ j, active, choose, from, to, date, seat }) {
           <ChevronDown size={16} />
         </div>
       </button>
-      {more && (
-        <div className="steps">
-          {access(j.access, from)}
-          {j.path.map((p, i) => (
-            <div key={i}>
-              {p.walk > 0 &&
-                ["Terminal Bersepadu Gombak", "Gombak"].includes(p.from) && (
-                  <p className="notice">
-                    Confirm the walking link at Gombak. The 15 minute allowance
-                    is an estimate.
+      <Fold open={more}>
+        {() => (
+          <div className="steps">
+            {access(j.access, from)}
+            {j.path.map((p, i) => (
+              <div key={i}>
+                {p.walk > 0 &&
+                  ["Terminal Bersepadu Gombak", "Gombak"].includes(p.from) && (
+                    <p className="notice">
+                      Confirm the walking link at Gombak. The 15 minute
+                      allowance is an estimate.
+                    </p>
+                  )}
+                {!i && p.walk > 0 && (
+                  <p>
+                    Walk {p.walk} min to {p.from}.
                   </p>
                 )}
-              {!i && p.walk > 0 && (
-                <p>
-                  Walk {p.walk} min to {p.from}.
-                </p>
-              )}
-              {i > 0 && (
-                <p>
-                  {p.type} · {p.walk} min walk to {p.from} · {p.wait} min for
-                  boarding and waiting ({p.buffer} min minimum)
-                </p>
-              )}
-              {!i && p.buffer > 0 && (
-                <p>Arrive at least {p.buffer} min before boarding.</p>
-              )}
-              <div className="leg" style={{ borderColor: color(p.l) }}>
-                <strong>
-                  {fmt(p.dep)}　{p.from}
-                </strong>
-                <p>
-                  {lines[p.l][1]} {p.kind} {p.id} ·{" "}
-                  {p.estimate ? "Estimated" : "Scheduled"}
-                </p>
-                <details>
-                  <summary>
-                    {p.stops.length - 1} stops · {duration(p.arr - p.dep)}
-                  </summary>
-                  <p>{p.stops.join(" → ")}</p>
-                </details>
-                <strong>
-                  {fmt(p.arr)}　{p.to}
-                </strong>
+                {i > 0 && (
+                  <p>
+                    {p.type} · {p.walk} min walk to {p.from} · {p.wait} min for
+                    boarding and waiting ({p.buffer} min minimum)
+                  </p>
+                )}
+                {!i && p.buffer > 0 && (
+                  <p>Arrive at least {p.buffer} min before boarding.</p>
+                )}
+                <div className="leg" style={{ borderColor: color(p.l) }}>
+                  <strong>
+                    {fmt(p.dep)}　{p.from}
+                  </strong>
+                  <p>
+                    {lines[p.l][1]} {p.kind} {p.id} ·{" "}
+                    {p.estimate ? "Estimated" : "Scheduled"}
+                  </p>
+                  <details>
+                    <summary>
+                      {p.stops.length - 1} stops · {duration(p.arr - p.dep)}
+                    </summary>
+                    <p>{p.stops.join(" → ")}</p>
+                  </details>
+                  <strong>
+                    {fmt(p.arr)}　{p.to}
+                  </strong>
+                </div>
+                {p.l === "EC" && <p>Economy / Business · Dynamic fare</p>}
               </div>
-              {p.l === "EC" && <p>Economy / Business · Dynamic fare</p>}
-            </div>
-          ))}
-          {access(j.finish, to)}
-          <p>Check operator changes before travel. Transfers are estimated.</p>
-        </div>
-      )}
+            ))}
+            {access(j.finish, to)}
+            <p>
+              Check operator changes before travel. Transfers are estimated.
+            </p>
+          </div>
+        )}
+      </Fold>
       {active && j.path.length > 0 && (
         <JourneyTickets path={j.path} date={date} seat={seat} online={online} />
       )}
@@ -582,7 +592,9 @@ function OtherTrips({ children }) {
   return (
     <details
       className="otherTrips"
-      onToggle={(e) => expand(e.currentTarget.open)}
+      onToggle={(e) => {
+        if (e.currentTarget.open) expand(true);
+      }}
     >
       <summary>Compare other journeys</summary>
       {expanded && children}
@@ -644,6 +656,7 @@ function App() {
           (customDate && customDate > clock.date ? "00:00" : clock.time),
       };
   const [from, to] = ends;
+  const navRef = useTabMotion(tab);
   const close = () => {
     if (journey && modal === "station") setFocus("");
     open(null);
@@ -757,7 +770,7 @@ function App() {
           <img src="/railmy.svg" alt="" width="43" height="30" />
           Rail<span>MY</span>
         </button>
-        <nav aria-label="RailMY">
+        <nav aria-label="RailMY" ref={navRef}>
           {["Journey planner", "Network map", "Saved trips"].map((text, i) => {
             return (
               <button
@@ -771,6 +784,7 @@ function App() {
               >
                 {[<Route />, <MapIcon />, <Bookmark />][i]}
                 {text}
+                {tab === i && <span className="tabLine" aria-hidden="true" />}
               </button>
             );
           })}
@@ -1312,5 +1326,6 @@ for (const [name, coords] of Object.entries(stored("places", {}))) {
     places[name] = coords;
 }
 const root = document.getElementById("root");
+root.addEventListener("pointerdown", onControlDown, true);
 root.addEventListener("click", onControlClick, true);
 createRoot(root).render(<App />);

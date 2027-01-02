@@ -1,0 +1,52 @@
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { reducedMotion } from "./motion.js";
+
+// Keep outgoing content in place only for its exit. An interruption cancels
+// the pending removal, so reopening never loses the current form or panel.
+export function useRetained(value, duration = 180) {
+  const [previous, retain] = useState(value);
+  useLayoutEffect(() => {
+    if (value === previous || (!value && !previous)) return;
+    if (value || reducedMotion()) {
+      retain(value);
+      return;
+    }
+    const timer = setTimeout(() => retain(null), duration);
+    return () => clearTimeout(timer);
+  }, [value, previous, duration]);
+  return value || previous;
+}
+
+export function Fold({ open, children }) {
+  const visible = useRetained(open, 220);
+  if (!visible) return null;
+  return (
+    <div className="motionFold" data-open={open} inert={!open}>
+      <div>{children()}</div>
+    </div>
+  );
+}
+
+// Move only the yellow underline, keeping text and click targets stationary.
+export function useTabMotion(tab) {
+  const ref = useRef(null);
+  const previous = useRef(null);
+  useLayoutEffect(() => {
+    const current = ref.current.querySelector('[aria-current="page"]');
+    const last = previous.current;
+    previous.current = current;
+    if (!last || !current || last === current || reducedMotion()) return;
+    const bar = current.querySelector(".tabLine");
+    if (!bar?.animate || !current.offsetWidth) return;
+    const delta = last.offsetLeft - current.offsetLeft;
+    const scale = last.offsetWidth / current.offsetWidth;
+    bar.animate(
+      [
+        { transform: `translateX(${delta}px) scaleX(${scale})` },
+        { transform: "none" },
+      ],
+      { duration: 260, easing: "cubic-bezier(.2,.78,.2,1)" },
+    );
+  }, [tab]);
+  return ref;
+}

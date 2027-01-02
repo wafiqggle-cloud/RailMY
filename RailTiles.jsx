@@ -1,3 +1,4 @@
+import { dismissDialog } from "./motion.js";
 import React, { useRef } from "react";
 import { Check, ArrowUpRight, X, Layers } from "lucide-react";
 import { S, R, lines, operator, color } from "./engine.js";
@@ -95,7 +96,8 @@ export default function RailTiles({ active, choose }) {
   const picker = useRef(null);
   const current = rapidLines.includes(active) ? active : null;
   function dismiss() {
-    picker.current.close();
+    const modal = picker.current;
+    dismissDialog(modal, () => modal.close());
   }
   return (
     <>
@@ -145,6 +147,10 @@ export default function RailTiles({ active, choose }) {
         ref={picker}
         className="fleetPicker"
         aria-labelledby="fleetTitle"
+        onCancel={(e) => {
+          e.preventDefault();
+          dismiss();
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) dismiss();
         }}
@@ -157,7 +163,7 @@ export default function RailTiles({ active, choose }) {
             active={active}
             dismiss={dismiss}
             select={(service) => {
-              dismiss();
+              picker.current.close();
               choose(service);
             }}
           />

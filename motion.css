@@ -5,6 +5,9 @@
     --travel: cubic-bezier(0.45, 0, 0.2, 1);
   }
   button,
+  a[href],
+  summary,
+  select,
   .datetime label,
   .boardTitle label {
     transition:
@@ -15,12 +18,19 @@
       translate 190ms var(--arrive),
       scale 210ms var(--arrive);
   }
-  button:active:not(:disabled) {
+  :is(button:not(:disabled), a[href]):active {
     scale: 0.96;
     opacity: 0.9;
     transition-duration: 75ms;
   }
+  summary:active,
+  .datetime label:active,
+  .boardTitle label:active,
   button:is(
+      .primary,
+      .profileItem,
+      .railTiles button,
+      .saved button:first-child,
       .card,
       .boardRow,
       .panel > button,
@@ -30,7 +40,7 @@
     scale: 0.985;
   }
   button:is(.swap, .square, .orbit button):active {
-    scale: 0.91;
+    scale: 0.92;
   }
   .node circle,
   .nationalStop circle {
@@ -62,26 +72,58 @@
   .legend[aria-expanded="true"] svg {
     rotate: 180deg;
   }
-  .dialog {
-    animation: dialog-in 245ms var(--arrive);
+  .dialog[open],
+  .fleetPicker[open] {
+    animation: dialog-in 235ms var(--arrive);
   }
-  .panel,
-  .calls,
-  .steps,
-  .selected {
-    animation: reveal 210ms var(--arrive);
+  .dialog::backdrop,
+  .fleetPicker::backdrop {
+    animation: backdrop-in 180ms ease-out;
   }
-  .panel.left,
+  :is(.dialog, .fleetPicker)[data-closing]::backdrop {
+    animation: backdrop-in 145ms ease-in reverse both;
+  }
+  @media (max-width: 780px) {
+    .dialog[open] {
+      animation-name: sheet-in;
+      animation-duration: 280ms;
+    }
+  }
   .selected {
+    animation: select-tab 200ms var(--arrive);
+  }
+  .ticketBody,
+  .timingAdvice,
+  article.current,
+  .activeJourney {
+    animation: reveal 215ms var(--arrive);
+  }
+  .panel {
+    transition:
+      opacity 150ms ease-out,
+      translate 185ms var(--arrive);
+  }
+  .panel[inert] {
+    opacity: 0;
+    translate: 0 var(--enter);
+    transition-duration: 130ms, 150ms;
+  }
+  @starting-style {
+    .panel:not([inert]) {
+      opacity: 0;
+      translate: 0 var(--enter);
+    }
+  }
+  .panel.left {
     --enter: 5px;
   }
   .panel.right,
-  .calls,
-  .steps {
-    --enter: -5px;
+  .ticketBody {
+    --enter: -8px;
   }
   .modes .on,
-  nav button.active {
+  .ticketChoices button[aria-pressed="true"],
+  .serviceChoice button[aria-pressed="true"] {
     animation: select-tab 200ms var(--arrive);
   }
   .railTiles button[aria-pressed="true"] > svg:first-of-type {
@@ -128,8 +170,10 @@
       translate: 1px 0;
     }
     .primary:hover svg {
-      translate: -2px -1px;
-      scale: 1.08;
+      scale: 1.06;
+    }
+    .primary:hover .lucide-arrow-right {
+      translate: 3px 0;
     }
     .fields button:hover :is(.start, .pin),
     .square:hover svg {
@@ -156,7 +200,7 @@
     }
     .orbit button:active,
     .zoom .square:active {
-      scale: 0.91;
+      scale: 0.92;
     }
   }
 }
@@ -168,15 +212,14 @@
 }
 @keyframes reveal {
   from {
-    opacity: 0.45;
-    translate: 0 var(--enter, 4px);
+    opacity: 0;
+    transform: translateY(var(--enter, 6px));
   }
 }
 @keyframes dialog-in {
   from {
-    opacity: 0.3;
-    scale: 0.985;
-    translate: 0 7px;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
   }
 }
 @keyframes select-tab {
@@ -270,4 +313,219 @@
   background: var(--paper);
   color: var(--accent);
   border-radius: var(--pill);
+}
+
+/* Keep control geometry stable while the selection changes. */
+.tabLine {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--yellow);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.motionFold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.motionFold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.motionFold[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motionFold {
+    transition:
+      grid-template-rows 260ms var(--travel),
+      opacity 180ms ease-out;
+  }
+  .motionFold[data-open="false"] {
+    transition-duration: 200ms, 130ms;
+  }
+  @starting-style {
+    .motionFold[data-open="true"] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  .motionFold[data-open="true"] > div > :is(.calls, .steps) {
+    --enter: -6px;
+    animation: reveal 230ms var(--arrive);
+  }
+  .profileGroup > summary > svg:last-child,
+  .card .accent svg,
+  .boardCaption button svg {
+    transition: transform 210ms var(--travel);
+  }
+  .datetime label:has(input:open) svg:last-of-type,
+  .boardTitle label:has(select:open) svg {
+    rotate: 180deg;
+  }
+  .datetime label:has(input:open),
+  select:open {
+    border-color: var(--accent);
+  }
+  .query,
+  .fields,
+  .priceOption {
+    transition:
+      background-color 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  .dialog .query:focus-within {
+    border-color: var(--accent);
+  }
+  .fields:focus-within {
+    border-color: var(--accent);
+  }
+  .fields .filled {
+    --enter: -4px;
+    animation: reveal 185ms var(--arrive);
+  }
+  .dialog[open] .suggested + .options > button:nth-child(-n + 5) {
+    --enter: -4px;
+    animation: reveal 190ms var(--arrive) backwards;
+  }
+  .options > button:nth-child(2) {
+    animation-delay: 15ms;
+  }
+  .options > button:nth-child(3) {
+    animation-delay: 30ms;
+  }
+  .options > button:nth-child(4) {
+    animation-delay: 45ms;
+  }
+  .options > button:nth-child(5) {
+    animation-delay: 60ms;
+  }
+  /* Preserve native summary activation, focus, and screen reader state. */
+  @supports (interpolate-size: allow-keywords) and
+    selector(details::details-content) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size 235ms var(--travel),
+        opacity 160ms ease-out,
+        content-visibility 235ms allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+  @supports not (interpolate-size: allow-keywords) {
+    details[open] > :not(summary) {
+      --enter: -5px;
+      animation: reveal 200ms var(--arrive);
+    }
+  }
+}
+
+/* Enhance the real select: keyboard, type-ahead and native fallback stay intact. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  select::picker-icon {
+    color: var(--muted);
+  }
+  .boardTitle select::picker-icon {
+    display: none;
+  }
+  select::picker(select) {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px #071d3021;
+    margin-block: 5px;
+    padding: 4px;
+    max-height: min(44dvh, 360px);
+    max-width: calc(100vw - 24px);
+    min-width: min(224px, calc(100vw - 24px));
+    overscroll-behavior: contain;
+    font:
+      500 14px/1.4 "Inter Variable",
+      sans-serif;
+  }
+  select option {
+    padding: 8px 12px;
+    min-height: 40px;
+    cursor: pointer;
+    border-radius: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option:checked {
+    background: var(--paper);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  select option:is(:hover, :focus-visible) {
+    background: var(--paper);
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    select::picker-icon {
+      transition: rotate 200ms var(--travel);
+    }
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+    select::picker(select) {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.99);
+      transform-origin: top;
+      transition:
+        opacity 135ms ease,
+        transform 165ms var(--arrive),
+        display 165ms allow-discrete,
+        overlay 165ms allow-discrete;
+    }
+    select:open::picker(select) {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.99);
+      }
+    }
+    select option {
+      transition: background-color 110ms ease-out;
+    }
+  }
 }

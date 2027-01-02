@@ -1,3 +1,4 @@
+import { useRetained } from "./Motion.jsx";
 import { useAppState } from "./appState.js";
 import { journeyMap, mainStop, location } from "./tripMap.js";
 import Peninsula from "./Peninsula";
@@ -703,6 +704,7 @@ export default function MapView({
         : [...hidden, ...ls],
     );
   };
+  const shownPanel = useRetained(panel);
   const panelButton = (p) => panelSet(panel === p ? "" : p);
   return (
     <>
@@ -979,19 +981,21 @@ export default function MapView({
             </button>
           </div>
         )}
-        {panel && (
+        {shownPanel && (
           <div
+            key={shownPanel}
+            inert={!panel}
             className={
-              "floating panel " + (panel === "Layers" ? "right" : "left")
+              "floating panel " + (shownPanel === "Layers" ? "right" : "left")
             }
           >
             <div className="between">
-              <strong>{panel}</strong>
+              <strong>{shownPanel}</strong>
               <button aria-label="Close panel" onClick={() => panelSet("")}>
                 <X />
               </button>
             </div>
-            {panel === "Layers" ? (
+            {shownPanel === "Layers" ? (
               Array.from(new Set(Object.values(lines).map((l) => l[3]))).map(
                 (op) => {
                   let ls = Object.keys(lines).filter((l) => operator(l) === op);
