@@ -56,6 +56,7 @@ import "./motion.css";
 import "./app.css";
 import "./companion.css";
 import "./planner.css";
+import "./phone.css";
 import Companion, { useCompanion } from "./Companion.jsx";
 import JourneyMapPopup, { JourneyTerrain } from "./JourneyMapPopup.jsx";
 import JourneyTickets from "./JourneyTickets";
@@ -264,6 +265,23 @@ function Departures({ date, time, station, change, hidden }) {
 function Dialog({ title, close, children }) {
   const ref = useRef(null);
   const dismiss = () => dismissDialog(ref.current, close);
+  // Safari reduces the visual viewport, not the layout viewport, for the keyboard.
+  useEffect(() => {
+    const sheet = ref.current;
+    const viewport = window.visualViewport;
+    if (!viewport || !sheet.querySelector(".query")) return;
+    const resize = () => {
+      sheet.style.setProperty("--visible-height", viewport.height + "px");
+      sheet.style.setProperty("--visible-top", viewport.offsetTop + "px");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, []);
   React.useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
@@ -376,6 +394,8 @@ function Find({ choose, which, close }) {
         <Search />
         <input
           autoFocus
+          enterKeyHint="search"
+          autoComplete="off"
           aria-label="Station, city, address or landmark"
           placeholder="Station, city, address or landmark"
           value={q}

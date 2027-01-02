@@ -110,12 +110,13 @@
   /* Start only when the dashboard or Rapid KL picker becomes visible. */
   #root:not(:has(.arrival[open]))
     .railTiles
-    button[aria-pressed="false"]
+    button[aria-pressed="false"]:not([data-waiting])
     .stockRun,
   .fleetPicker[open] .fleetOptions button[aria-pressed="false"] .stockRun {
     animation: train-brake 760ms linear backwards;
     animation-delay: calc(70ms * var(--sequence, 0));
   }
+  .railTiles [data-waiting] .stockRun,
   :is(.railTiles, .fleetOptions) button[aria-pressed="true"] .stockRun {
     visibility: hidden;
   }

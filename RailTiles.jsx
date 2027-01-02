@@ -101,6 +101,33 @@ export function RapidChoices({ active, select, dismiss, departing, platform }) {
 
 export default function RailTiles({ active, choose }) {
   const picker = useRef(null);
+  const tiles = useRef(null);
+  // On a phone the trains are below the map. Start each arrival only
+  // once its row can be seen, then leave it parked across scrolls.
+  useLayoutEffect(() => {
+    if (!window.IntersectionObserver || reducedMotion()) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.intersectionRatio < 0.55) continue;
+          entry.target.removeAttribute("data-waiting");
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.55 },
+    );
+    for (const button of tiles.current.children) {
+      if (!button.querySelector(".stockRun")) continue;
+      if (
+        button.getBoundingClientRect().bottom <= window.innerHeight &&
+        !window.matchMedia("(max-width: 780px)").matches
+      )
+        continue;
+      button.dataset.waiting = "";
+      observer.observe(button);
+    }
+    return () => observer.disconnect();
+  }, []);
   const current = rapidLines.includes(active) ? active : null;
   const [departing, depart] = useState(null);
   const platform = useRef(null);
@@ -174,6 +201,7 @@ export default function RailTiles({ active, choose }) {
   return (
     <>
       <div
+        ref={tiles}
         className="railTiles"
         role="group"
         aria-label="Explore rail networks"
@@ -194,11 +222,13 @@ export default function RailTiles({ active, choose }) {
                 "--tone": ink,
                 "--tint": route ? color(route.ids[0]) + "22" : tint,
               }}
-              onClick={() => {
+              onClick={(event) => {
+                event.currentTarget.removeAttribute("data-waiting");
                 if (isRapid) {
                   depart(null);
                   picker.current.showModal();
                   picker.current.scrollTop = 0;
+                  picker.current.querySelector(".fleetOptions").scrollTop = 0;
                 } else select(selected ? null : service);
               }}
             >
