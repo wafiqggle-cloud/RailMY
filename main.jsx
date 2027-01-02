@@ -34,6 +34,8 @@ import {
   S,
   plan,
   compare,
+  fare,
+  valueAlternative,
   filters,
   fmt,
   duration,
@@ -89,6 +91,61 @@ function useMalaysiaMinute() {
     };
   }, []);
   return minute;
+}
+
+const priorities = {
+  Recommended: "Balanced",
+  "Earliest arrival": "Arrive first",
+  "Low fare": "Low fare",
+};
+const money = (amount) => "RM " + amount.toFixed(2);
+
+function FareChoice({ journey, results, choose, sort }) {
+  const other = valueAlternative(journey, results);
+  const considered =
+    sort === "Low fare" ? results.filter((j) => j.withinHour) : results;
+  const priced = considered.filter((j) => j.fare != null).length;
+  const difference =
+    other && (journey.fare ?? journey.erlFare) - (other.fare ?? other.erlFare);
+  const delay = other && other.end - journey.end;
+  return (
+    <>
+      {(sort === "Cheapest" || sort === "Low fare") &&
+        priced < considered.length && (
+          <p className="fareNote">
+            {priced
+              ? "Only complete fares are ranked by price."
+              : considered.some((j) => j.partialRank != null)
+                ? "Comparing the ERL fare only. Other fares may change the total."
+                : "No comparable fares. Showing earliest arrivals."}
+          </p>
+        )}
+      {other && (
+        <button className="fareChoice" onClick={() => choose(other)}>
+          <span>
+            <strong>
+              {journey.fare == null && "ERL only · "}
+              {difference < 0
+                ? money(-difference) + " more"
+                : "Save " + money(difference)}
+            </strong>
+            <span>
+              {delay === 0
+                ? "Same arrival"
+                : duration(Math.abs(delay)) +
+                  (delay < 0 ? " earlier" : " later")}
+              {other.path.length > 1
+                ? " via " + other.path[0].to
+                : other.path.length
+                  ? " · Direct"
+                  : " · Walk"}
+            </span>
+          </span>
+          <ArrowRight size={17} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  );
 }
 
 function TimingAdvice({ journey, date, minute, refresh, results, choose }) {
@@ -463,19 +520,22 @@ function Find({ choose, which, close }) {
     </Dialog>
   );
 }
-function Card({ j, active, choose, from, to, date, seat }) {
+function Card({ j, active, choose, from, to, date, seat, children }) {
   const { online } = useAppState();
   const [more, set] = useState(false);
+  const reboard = j.path.find((p) => p.reboard);
   const access = (p, n) =>
     p.mode && (
       <p>
-        {p.mode} · {n} via {p.n} {p.m > 0 && " · ~" + duration(p.m)}{" "}
+        {p.mode} · {n === to ? p.n : n} → {n === to ? n : p.n}{" "}
+        {p.m > 0 && " · ~" + duration(p.m)}{" "}
         <a
           href={
             "https://www.google.com/maps/dir/?api=1&origin=" +
             encodeURIComponent(n === to ? p.n : n) +
             "&destination=" +
-            encodeURIComponent(n === to ? n : p.n)
+            encodeURIComponent(n === to ? n : p.n) +
+            (p.mode === "Walk" ? "&travelmode=walking" : "")
           }
           target="_blank"
           rel="noreferrer"
@@ -509,14 +569,16 @@ function Card({ j, active, choose, from, to, date, seat }) {
           </strong>
         </div>
         <div className="chips">
-          {j.path.map((p, i) => (
-            <span key={i}>
-              <Badge l={p.l} />
-              {p.l === "EC"
-                ? "ECRL " + p.kind + " " + p.id
-                : p.id || lines[p.l][1]}
-            </span>
-          ))}
+          {j.path
+            .filter((p) => !p.reboard)
+            .map((p, i) => (
+              <span key={i}>
+                <Badge l={p.l} />
+                {p.l === "EC"
+                  ? "ECRL " + p.kind + " " + p.id
+                  : p.id || lines[p.l][1]}
+              </span>
+            ))}
         </div>
         <small>
           {!j.path.length
@@ -533,14 +595,22 @@ function Card({ j, active, choose, from, to, date, seat }) {
           {!!j.walk && <> · {j.walk} min walk</>}
         </small>
         <small>
-          {j.fare == null
-            ? "Check fare with operator"
-            : "RM " + j.fare.toFixed(2)}{" "}
+          {j.fare != null
+            ? money(j.fare) + (j.path.length ? " per adult" : "")
+            : j.erlFare != null
+              ? "ERL " + money(j.erlFare) + " + " + j.unpriced + " fare unknown"
+              : "Check fare with operator"}{" "}
           ·{" "}
           {j.path.some((p) => p.estimate) || j.finish.mode || j.access.mode
             ? "Estimated"
             : "Scheduled"}
         </small>
+        {reboard && (
+          <small className="reboardNote">
+            Exit the gates at {reboard.from}. Buy a second ticket, re-enter and
+            board a later KLIA Transit train.
+          </small>
+        )}
         <div className="between accent">
           {!active ? "Select journey" : more ? "Hide details" : "View journey"}
           <ChevronDown size={16} />
@@ -578,7 +648,11 @@ function Card({ j, active, choose, from, to, date, seat }) {
                     {fmt(p.dep)}　{p.from}
                   </strong>
                   <p>
-                    {lines[p.l][1]} {p.kind} {p.id} ·{" "}
+                    {lines[p.l][1]} {p.kind} {p.id}
+                    {p.direction &&
+                      p.direction !== p.to &&
+                      " towards " + p.direction}
+                    {fare(p) != null && " · " + money(fare(p))} ·{" "}
                     {p.estimate ? "Estimated" : "Scheduled"}
                   </p>
                   <details>
@@ -601,6 +675,7 @@ function Card({ j, active, choose, from, to, date, seat }) {
           </div>
         )}
       </Fold>
+      {children}
       {active && j.path.length > 0 && (
         <JourneyTickets path={j.path} date={date} seat={seat} online={online} />
       )}
@@ -658,6 +733,7 @@ function App() {
     [error, warn] = useState(""),
     [results, show] = useState(null),
     [journey, select] = useState(null),
+    [priority, setPriority] = useState(filters[0]),
     [sort, order] = useState(filters[0]),
     [saved, save] = useState(() => stored("railmy", []).filter(validTrip));
   useEffect(() => {
@@ -724,7 +800,7 @@ function App() {
     setEnds(pair);
     if (boardStations.includes(pair[0])) changeStation(pair[0]);
     if (pair !== ends) setSeat("Any");
-    const preference = "Earliest arrival";
+    const preference = results && pair === ends ? sort : priority;
     order(preference);
     const kind = pair === ends ? ecrl : "Any";
     if (pair !== ends) setEcrl("Any");
@@ -934,15 +1010,13 @@ function App() {
                         }}
                       >
                         {filters.map((x) => (
-                          <option key={x}>{x}</option>
+                          <option key={x} value={x}>
+                            {x === "Low fare"
+                              ? "Low fare · up to 1h later"
+                              : priorities[x] || x}
+                          </option>
                         ))}
                       </select>
-                      {sort === "Cheapest" && (
-                        <p>
-                          Only routes with complete fares can be ranked by
-                          price.
-                        </p>
-                      )}
                       <TimingAdvice
                         journey={journey}
                         date={date}
@@ -957,7 +1031,14 @@ function App() {
                         {...{ from, to, date, seat }}
                         active
                         choose={select}
-                      />
+                      >
+                        <FareChoice
+                          journey={journey}
+                          results={results}
+                          choose={select}
+                          sort={sort}
+                        />
+                      </Card>
                       {journey && (
                         <button
                           className="primary"
@@ -1077,15 +1158,30 @@ function App() {
                       </label>
                     ))}
                   </div>
-                  <div className="autoTime">
-                    <span>
-                      {customTime
-                        ? "Leave after " + customTime + " MYT"
-                        : date > clock.date
-                          ? "Earliest arrival on this date"
-                          : "Earliest arrival from now"}
-                    </span>
-                    {(customTime || customDate) && (
+                  <div
+                    className="tripPriority"
+                    role="group"
+                    aria-label="Journey priority"
+                  >
+                    {Object.entries(priorities).map(([value, label]) => (
+                      <button
+                        key={value}
+                        aria-pressed={priority === value}
+                        onClick={() => setPriority(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {(customDate || customTime) && (
+                    <div className="autoTime">
+                      <span>
+                        {customTime
+                          ? "Leave after " + customTime + " MYT"
+                          : date > clock.date
+                            ? "From midnight MYT"
+                            : "From now MYT"}
+                      </span>
                       <button
                         className="minor"
                         onClick={() => {
@@ -1095,8 +1191,8 @@ function App() {
                       >
                         Reset to now
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   {ends.some((n) => S[n]?.lines.includes("EC")) && (
                     <div className="serviceChoice">
                       <div role="group" aria-label="ECRL service">

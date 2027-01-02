@@ -1,6 +1,13 @@
 import { S, places, UTP } from "./engine.js";
 
 const aliases = {
+  "Petronas Twin Towers": [
+    "Twin Towers",
+    "Menara Berkembar Petronas",
+    "Petronas Towers",
+  ],
+  "Batu Caves Temple": ["Kuil Batu Caves"],
+  "Pavilion Kuala Lumpur": ["Pavilion KL"],
   "KLIA T1": ["KLIA", "KLIA1", "Kuala Lumpur International Airport terminal 1"],
   "KLIA T2": ["KLIA2", "KLIA 2 airport terminal 2"],
   "JB Sentral": ["Johor Bahru", "JB"],
@@ -19,6 +26,10 @@ const aliases = {
 const suggested = [
   "KL Sentral",
   "KLIA T1",
+  "KLIA T2",
+  "Petronas Twin Towers",
+  "Batu Caves Temple",
+  "Pavilion Kuala Lumpur",
   "Ipoh",
   "Kota Bharu",
   "JB Sentral",

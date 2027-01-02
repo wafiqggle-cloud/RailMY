@@ -111,7 +111,7 @@ const fares = [
   [65, 45.4, 11.5, 5.8],
   [65, 45.4, 11.5, 5.8, 2],
 ];
-function fare({ l, from, to }) {
+export function fare({ l, from, to }) {
   if (!["ERL", "EX"].includes(l)) return null;
   let [a, b] = [from, to].map((n) => R.ERL.indexOf(n)).sort((a, b) => a - b);
   return fares[b][a];
@@ -186,17 +186,74 @@ export const filters = [
   "Least walking",
   "Earliest arrival",
   "Latest departure",
+  "Low fare",
 ];
+// Never treat a missing ticket or taxi price as zero. Partial ERL amounts
+// can only be compared *as ERL amounts* within the same set of operators.
+function pricing(chain, access, finish) {
+  let cents = 0;
+  const missing = new Set();
+  if (access.mode === "Road" || finish.mode === "Road") missing.add("Road");
+  for (const leg of chain) {
+    const cost = fare(leg);
+    if (cost == null) missing.add(operator(leg.l));
+    else cents += Math.round(cost * 100);
+  }
+  return {
+    fare: missing.size ? null : cents / 100,
+    erlFare: cents ? cents / 100 : null,
+    unpriced: [...missing].sort().join(" + "),
+  };
+}
+
+export function comparableFare(j, reference) {
+  if (reference.fare != null) return j.fare;
+  if (
+    reference.erlFare &&
+    j.unpriced === reference.unpriced &&
+    !j.unpriced.includes("Road")
+  )
+    return j.erlFare;
+  return null;
+}
+
+// Offer one trade-off near this arrival. For mixed trips, compare ERL only.
+export function valueAlternative(selected, options) {
+  const price = comparableFare(selected, selected);
+  if (price == null) return null;
+  const cost = (j) => comparableFare(j, selected);
+  const nearby = options.filter(
+    (j) =>
+      j !== selected &&
+      cost(j) != null &&
+      j.end <= selected.end + 60 &&
+      j.transfers <= selected.transfers + 2,
+  );
+  const cheapest = nearby
+    .filter((j) => cost(j) < price)
+    .sort((a, b) => cost(a) - cost(b) || compare(a, b, "Earliest arrival"))[0];
+  return (
+    cheapest ||
+    nearby
+      .filter((j) => j.end < selected.end && cost(j) > price)
+      .sort(
+        (a, b) => compare(a, b, "Earliest arrival") || cost(a) - cost(b),
+      )[0] ||
+    null
+  );
+}
+
 export function compare(x, y, f) {
   const score = (j) =>
     [
-      j.end + 14 * j.transfers + j.walk,
+      j.end + 8 * j.transfers + 0.5 * j.walk - (j.valueCredit || 0),
       j.end - j.start,
-      j.fare ?? Infinity,
+      j.fare ?? (j.rankPartialOnly ? j.partialRank : null) ?? Infinity,
       j.transfers,
       j.walk,
       j.end,
       -j.start,
+      j.withinHour ? (j.fare ?? j.partialRank ?? Infinity) : Infinity,
     ][filters.indexOf(f)];
   return (
     score(x) - score(y) ||
@@ -287,7 +344,7 @@ export function plan(
   const origin = nearby(from),
     dest = nearby(to);
   if (!origin.length || !dest.length || from === to) return [];
-  const board = departures(date, hidden, seat, ecrl);
+
   const [h, m] = time.split(":").map(Number),
     begin = h * 60 + m;
   const direct = links.find(
@@ -307,11 +364,41 @@ export function plan(
         fare: 0,
       },
     ];
+  // Only use existing pedestrian access legs. Proximity alone must never
+  // create a station-to-station interchange.
+  const walks = origin
+    .flatMap((access) =>
+      dest
+        .filter(
+          (finish) =>
+            access.n === finish.n &&
+            access.mode !== "Road" &&
+            finish.mode !== "Road",
+        )
+        .map((finish) => {
+          const walk = access.m + finish.m;
+          return {
+            path: [],
+            access,
+            finish,
+            walk,
+            transfers: 0,
+            start: begin,
+            end: begin + walk,
+            tickets: 0,
+            fare: 0,
+          };
+        }),
+    )
+    .sort((a, b) => a.walk - b.walk);
+  if (walks.length && (S[from] || S[to] || walks[0].walk <= 10))
+    return [walks[0]];
+  const board = departures(date, hidden, seat, ecrl);
   if (S[to])
     for (let [a, b, m] of links)
       if (to === a || to === b)
         dest.push({ n: a === to ? b : a, m, mode: "Walk" });
-  let results = [],
+  let results = walks.slice(0, 1),
     seen = new Map(),
     front = origin.map((p) => ({
       n: p.n,
@@ -331,8 +418,15 @@ export function plan(
       for (let [stop, walk] of nodes) {
         for (let { t, i, day, d } of board[stop] || []) {
           const { l, calls, id } = t;
-          if (prev === l && (id === path.at(-1).id || !id)) continue;
-          const c = connection(prev, l, stop, walk);
+          // Two distinct KLIA Transit rides, at most once. The passenger
+          // must exit and re-enter, then take a later train, never stay aboard.
+          const reboard =
+            prev === "ERL" && l === "ERL" && !walk && !path.at(-1).reboard;
+          if (!reboard && prev === l && (id === path.at(-1).id || !id))
+            continue;
+          const c = reboard
+            ? { walk: 9, buffer: 6, type: "Separate gates", reboard: true }
+            : connection(prev, l, stop, walk);
           const ready = at + c.walk + c.buffer;
           let shift = day * 1440,
             headway = 0;
@@ -349,6 +443,7 @@ export function plan(
           const dep = Math.ceil(d + shift);
           if (
             dep < ready ||
+            (reboard && (dep - at < headway || dep - at > 60)) ||
             dep > begin + (round ? 2700 : 1440) ||
             // A frequent feeder can move closer to a later fixed departure.
             (dep - at > (round ? 600 : 1440) &&
@@ -366,17 +461,44 @@ export function plan(
             )
               continue;
             const finish = dest.find((p) => p.n === end);
+            if (reboard) {
+              // Only offer this for a priced final leg in the same direction.
+              const first = path.at(-1);
+              if (
+                !finish ||
+                !calls.slice(0, i).some(([n]) => n === first.from) ||
+                fare(first) + fare({ l, from: stop, to: end }) >=
+                  fare({ l, from: first.from, to: end })
+              )
+                continue;
+            }
             if (finish && path.some((leg) => leg.stops.includes(end))) continue;
             if (
               finish &&
               path.length &&
               calls.slice(0, i).some((c) => c[0] === path.at(-1).from) &&
-              prev === l
+              prev === l &&
+              !reboard
             )
               continue;
             // Keep the next service day's first trains as an alternative to
             // waiting overnight at an interchange after today's last train.
-            const key = end + "|" + l + (!round && day === 1 ? "|next" : ""),
+            // Keep distinct airport access costs when feeder paths merge.
+            const accessFare =
+              state.accessFare ??
+              (!round &&
+              l === "ERL" &&
+              (stop === "KLIA T1" || stop === "KLIA T2") &&
+              S[end].lines.some((line) => line !== "ERL" && line !== "EX")
+                ? fare({ l, from: stop, to: end })
+                : null);
+            const key =
+                end +
+                "|" +
+                l +
+                "|" +
+                (accessFare ?? "") +
+                (!round && day === 1 ? "|next" : ""),
               walking = state.walk + c.walk;
             const best = next.get(key);
             if (
@@ -396,6 +518,7 @@ export function plan(
               ...c,
               wait: dep - at - c.walk,
               headway,
+              direction: calls.at(-1)[0],
               stops: calls.slice(i, j + 1).map((x) => x[0]),
               estimate:
                 !!t.freq?.length ||
@@ -407,7 +530,6 @@ export function plan(
             };
             const chain = [...path, leg];
             if (finish) {
-              const cost = chain.map(fare);
               results.push({
                 path: chain,
                 access,
@@ -420,12 +542,7 @@ export function plan(
                   chain[0].walk -
                   (access.mode || chain[0].walk ? chain[0].buffer : 0),
                 end: arr + finish.m,
-                fare:
-                  cost.includes(null) ||
-                  finish.mode === "Road" ||
-                  access.mode === "Road"
-                    ? null
-                    : cost.reduce((a, b) => a + b),
+                ...pricing(chain, access, finish),
                 tickets: chain.filter(startsTicket).length,
               });
             } else if (
@@ -436,6 +553,7 @@ export function plan(
               next.set(key, {
                 n: end,
                 at: arr,
+                accessFare,
                 path: chain,
                 access,
                 walk: walking,
@@ -462,17 +580,41 @@ export function plan(
     .map((j) => fitFeeders(j, board, begin))
     .filter((j) => j.path.slice(1).every((p) => p.wait + p.walk <= 600))
     .sort((a, b) => compare(a, b, filters[0]));
-  const earliest = ordered.reduce((min, j) => Math.min(min, j.end), Infinity);
+  const fastest = ordered.reduce(
+    (best, j) => (!best || compare(j, best, "Earliest arrival") < 0 ? j : best),
+    null,
+  );
+  const anyComplete = ordered.some((j) => j.fare != null);
+  const complete = ordered.some(
+    (j) => j.fare != null && j.end <= fastest.end + 60,
+  );
+  // A modest saving can justify a short delay, never an overnight detour.
+  // Give up to 1.4 minutes per ringgit, capped at 45 minutes. Only use
+  // complete totals here, never the known portion of a mixed fare.
+  for (const j of ordered) {
+    j.withinHour = j.end <= fastest.end + 60;
+    if (fastest.fare != null && j.fare != null)
+      j.valueCredit = Math.min(45, Math.max(0, 1.4 * (fastest.fare - j.fare)));
+    if (!complete) {
+      j.partialRank = comparableFare(j, fastest);
+      j.rankPartialOnly = !anyComplete;
+    }
+  }
   const options = ordered.filter((j) => {
+    const price = comparableFare(j, fastest);
+    const saving = price != null && price < comparableFare(fastest, fastest);
     const key =
       j.path.map((p) => p.l + p.id + p.from + p.to).join("|") + j.finish.n;
     if (
       keys.has(key) ||
-      (j.transfers > ordered[0].transfers + 1 && j.end > earliest) ||
+      (j.transfers > ordered[0].transfers + (saving ? 2 : 1) &&
+        j.end > fastest.end) ||
       (j.transfers > 0 &&
         ordered.some(
           (k) =>
             k.transfers < j.transfers &&
+            (price == null ||
+              (comparableFare(k, fastest) ?? Infinity) <= price) &&
             k.start >= j.start &&
             k.end <= j.end &&
             k.walk <= j.walk &&

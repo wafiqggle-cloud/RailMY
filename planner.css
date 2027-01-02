@@ -682,3 +682,65 @@ html:is([data-rail-theme="dark"], [data-rail-theme="amoled"]) {
     color: var(--muted);
   }
 }
+
+.tripPriority {
+  display: flex;
+  padding: 3px;
+  margin: 0 0 12px;
+  background: var(--paper);
+  border-radius: 12px;
+}
+.tripPriority button {
+  flex: 1;
+  color: var(--muted);
+  min-height: 34px;
+  padding: 0 2px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.tripPriority button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #102c4226;
+  font-weight: 650;
+}
+.inner .fareChoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  width: calc(100% - 24px);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin: 0 12px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+}
+.fareChoice > span > span,
+.inner .fareNote {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.inner .fareNote {
+  margin: 0 16px 12px;
+}
+.fareChoice svg {
+  flex: none;
+}
+.card .reboardNote {
+  display: block;
+  color: var(--ink);
+  line-height: 1.5;
+  padding-top: 6px;
+}
+@media (max-width: 780px) {
+  .tripPriority button {
+    min-height: 44px;
+  }
+}
