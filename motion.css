@@ -2,6 +2,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :root {
     --arrive: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --travel: cubic-bezier(0.45, 0, 0.2, 1);
   }
   button,
@@ -15,19 +16,20 @@
       background-color 150ms ease-out,
       border-color 140ms ease-out,
       opacity 140ms ease-out,
-      translate 190ms var(--arrive),
-      scale 210ms var(--arrive);
+      translate 450ms var(--spring),
+      scale 320ms var(--spring);
   }
   :is(button:not(:disabled), a[href]):active {
-    scale: 0.96;
-    opacity: 0.9;
-    transition-duration: 75ms;
+    scale: 0.93;
+    opacity: 0.95;
+    transition-duration: 100ms;
+    transition-timing-function: ease;
   }
   summary:active,
   .datetime label:active,
   .boardTitle label:active,
   button:is(
-      .primary,
+      .fleetOptions button,
       .profileItem,
       .railTiles button,
       .saved button:first-child,
@@ -74,7 +76,7 @@
   }
   .dialog[open],
   .fleetPicker[open] {
-    animation: dialog-in 235ms var(--arrive);
+    animation: dialog-in 320ms cubic-bezier(0.24, 1.32, 0.5, 1);
   }
   .dialog::backdrop,
   .fleetPicker::backdrop {
@@ -94,9 +96,8 @@
   }
   .ticketBody,
   .timingAdvice,
-  article.current,
   .activeJourney {
-    animation: reveal 215ms var(--arrive);
+    animation: reveal 360ms var(--arrive);
   }
   .panel {
     transition:
@@ -129,6 +130,9 @@
   .railTiles button[aria-pressed="true"] > svg:first-of-type {
     animation: check-in 260ms var(--arrive);
   }
+  button > svg:not(.stock),
+  summary > svg:first-child,
+  a[href] > svg,
   .boardRow time,
   .boardRow span,
   .brand img,
@@ -142,24 +146,10 @@
   .square svg {
     transition:
       translate 210ms var(--arrive),
-      scale 200ms var(--arrive),
-      rotate 210ms var(--arrive);
+      scale 450ms var(--spring),
+      rotate 450ms var(--spring);
   }
   @media (hover: hover) and (pointer: fine) {
-    :is(
-        .primary,
-        .stationActions button,
-        .railTiles button,
-        .square.floating,
-        .layer,
-        .legend,
-        .swap,
-        .minor,
-        .dialog button[aria-label="Close"],
-        .saved button[title]
-      ):hover:not(:active) {
-      translate: 0 -2px;
-    }
     .brand:hover img,
     .boardRow:hover span,
     .options button:hover > svg,
@@ -169,9 +159,7 @@
     .boardRow:hover time {
       translate: 1px 0;
     }
-    .primary:hover svg {
-      scale: 1.06;
-    }
+
     .primary:hover .lucide-arrow-right {
       translate: 3px 0;
     }
@@ -194,14 +182,6 @@
     .boardRow:not(.col):hover {
       background-color: #ffffff0b;
     }
-    .orbit button:hover,
-    .zoom .square:hover {
-      scale: 1.04;
-    }
-    .orbit button:active,
-    .zoom .square:active {
-      scale: 0.92;
-    }
   }
 }
 @keyframes check-in {
@@ -219,7 +199,7 @@
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(18px) scale(0.94);
   }
 }
 @keyframes select-tab {
@@ -527,5 +507,167 @@
     select option {
       transition: background-color 110ms ease-out;
     }
+  }
+}
+
+/* FiqStudio dashboard choreography. Keep map coordinates and SVG stock untouched. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-magnet] {
+    translate: var(--pull-x) var(--pull-y);
+  }
+  .activeJourney[data-magnet] {
+    translate: calc(-50% + var(--pull-x)) var(--pull-y);
+  }
+  [data-magnet] > svg:not(.stock, .lucide-chevron-down) {
+    scale: 1.12;
+    rotate: -6deg;
+  }
+  [data-wave-host] {
+    position: relative;
+  }
+  .tapWave {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    color: inherit;
+    contain: strict;
+  }
+  .tapWave::before {
+    content: "";
+    position: absolute;
+    top: var(--tap-y);
+    left: var(--tap-x);
+    width: var(--tap-size);
+    height: var(--tap-size);
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: currentColor;
+    animation: impact 600ms var(--arrive) both;
+  }
+  :is(.railTiles, .fleetOptions) .tapWave::before {
+    background: radial-gradient(circle, #ffffffc4, transparent 58%);
+    animation: touch-light 700ms ease-out both;
+  }
+  /* The splash is a portal. Start the cards as soon as the splash leaves,
+     including when the passenger chooses Skip intro. */
+  #root:not(:has(.arrival[open])) > header {
+    animation: dock-arrive 550ms var(--arrive) backwards;
+  }
+  #root:not(:has(.arrival[open]))
+    :is(
+      .bento .inner,
+      .bento .departures,
+      .railTiles > button,
+      .saved,
+      article.current,
+      .fleetOptions > button
+    ) {
+    animation: tile-arrive 480ms cubic-bezier(0.165, 0.84, 0.44, 1) backwards;
+    animation-delay: calc(55ms * var(--sequence, 0));
+  }
+  .bento .departures,
+  .fleetOptions > button:nth-child(2) {
+    --sequence: 1;
+  }
+  .railTiles > button:first-child,
+  .fleetOptions > button:nth-child(3) {
+    --sequence: 2;
+  }
+  .railTiles > button:nth-child(2),
+  .fleetOptions > button:nth-child(4) {
+    --sequence: 3;
+  }
+  .railTiles > button:nth-child(3),
+  .fleetOptions > button:nth-child(5) {
+    --sequence: 4;
+  }
+  .railTiles > button:nth-child(4),
+  .fleetOptions > button:nth-child(6) {
+    --sequence: 5;
+  }
+  .fleetOptions > button:nth-child(7) {
+    --sequence: 6;
+  }
+  .fleetOptions > button:nth-child(8) {
+    --sequence: 7;
+  }
+  .saved:nth-of-type(2) {
+    --sequence: 1;
+  }
+  .saved:nth-of-type(3) {
+    --sequence: 2;
+  }
+  .saved:nth-of-type(4) {
+    --sequence: 3;
+  }
+  .saved:nth-of-type(n + 5) {
+    --sequence: 4;
+  }
+  .profileGroup[open] > div > :is(label, button),
+  .panel:not([inert]) > button {
+    animation: row-arrive 360ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+  }
+  .profileGroup[open] > div > :nth-child(2),
+  .panel:not([inert]) > button:nth-of-type(2) {
+    animation-delay: 50ms;
+  }
+  .profileGroup[open] > div > :nth-child(3),
+  .panel:not([inert]) > button:nth-of-type(3) {
+    animation-delay: 100ms;
+  }
+  .panel:not([inert]) > button:nth-of-type(n + 4) {
+    animation-delay: 150ms;
+  }
+  .wide .map:not(.full) {
+    animation: map-arrive 380ms var(--arrive);
+  }
+}
+@keyframes impact {
+  from {
+    scale: 0;
+    opacity: 0.22;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+@keyframes touch-light {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  35% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+@keyframes dock-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes tile-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+@keyframes row-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes map-arrive {
+  from {
+    opacity: 0;
   }
 }

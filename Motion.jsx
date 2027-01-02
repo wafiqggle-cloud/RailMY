@@ -45,7 +45,7 @@ export function useTabMotion(tab) {
         { transform: `translateX(${delta}px) scaleX(${scale})` },
         { transform: "none" },
       ],
-      { duration: 260, easing: "cubic-bezier(.2,.78,.2,1)" },
+      { duration: 420, easing: "cubic-bezier(.34,1.35,.64,1)" },
     );
   }, [tab]);
   return ref;

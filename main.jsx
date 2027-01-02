@@ -61,7 +61,7 @@ import JourneyMapPopup, { JourneyTerrain } from "./JourneyMapPopup.jsx";
 import JourneyTickets from "./JourneyTickets";
 import { AppTools } from "./AppTools";
 import { useAppState } from "./appState";
-import { dismissDialog, onControlClick, onControlDown } from "./motion.js";
+import { bindMotion, dismissDialog } from "./motion.js";
 import { Fold, useTabMotion } from "./Motion.jsx";
 const boardStations = Object.keys(S)
   .filter(
@@ -1326,6 +1326,6 @@ for (const [name, coords] of Object.entries(stored("places", {}))) {
     places[name] = coords;
 }
 const root = document.getElementById("root");
-root.addEventListener("pointerdown", onControlDown, true);
-root.addEventListener("click", onControlClick, true);
+const unbindMotion = bindMotion(root);
+if (import.meta.hot) import.meta.hot.dispose(unbindMotion);
 createRoot(root).render(<App />);

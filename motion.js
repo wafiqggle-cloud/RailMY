@@ -1,5 +1,122 @@
-// One delegated handler also covers buttons added by search results and dialogs.
-// Direct manipulation gets a short press, then a longer, non-bouncing release.
+// FiqStudio dashboard (public/motion.js): spring, magnetic hover and impact.
+// Use separate scale and translate channels so map transforms remain intact.
+const controls = "button, summary, a[href], [role=button]";
+const spring = "cubic-bezier(.34,1.56,.64,1)";
+const clamp = (n) => Math.max(-1, Math.min(1, n));
+export function magnetOffset(rect, x, y) {
+  const big = rect.width > 220 || rect.height > 120;
+  const reach = big ? 3 : 6;
+  return [
+    reach * clamp(((x - rect.left) * 2) / rect.width - 1),
+    reach * 0.7 * clamp(((y - rect.top) * 2) / rect.height - 1) -
+      (big ? 2 : 1.5),
+  ];
+}
+
+function target(e) {
+  const button = e.target.closest?.(controls);
+  if (
+    !button ||
+    button.disabled ||
+    button.getAttribute?.("aria-disabled") === "true" ||
+    button.closest?.("[inert],[data-no-motion]")
+  )
+    return null;
+  return button;
+}
+
+// The wave has its own clip; it must not clip the focus ring or sliding tab.
+function impact(el, e) {
+  if (
+    !el.ownerDocument ||
+    !(el instanceof HTMLElement) ||
+    el.matches(".card,.ticketStop")
+  )
+    return;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const wave = document.createElement("rail-wave");
+  wave.setAttribute("aria-hidden", "true");
+  wave.className = "tapWave";
+  if (getComputedStyle(el).position === "static") el.dataset.waveHost = "";
+  wave.style.setProperty(
+    "--tap-x",
+    ((e.clientX - rect.left) * 100) / rect.width + "%",
+  );
+  wave.style.setProperty(
+    "--tap-y",
+    ((e.clientY - rect.top) * 100) / rect.height + "%",
+  );
+  wave.style.setProperty(
+    "--tap-size",
+    Math.max(rect.width, rect.height) * 2.2 + "px",
+  );
+  el.querySelector(":scope > .tapWave")?.remove();
+  el.append(wave);
+  setTimeout(() => wave.remove(), 750);
+}
+
+export function bindMotion(root) {
+  let focused = null,
+    frame = 0,
+    point = null;
+  const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function reset() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    if (!focused) return;
+    focused.removeAttribute("data-magnet");
+    focused.style.removeProperty("--pull-x");
+    focused.style.removeProperty("--pull-y");
+    focused = null;
+  }
+  function paint() {
+    frame = 0;
+    if (!focused?.isConnected || preference.matches) return reset();
+    const rect = focused.getBoundingClientRect();
+    if (!rect.width || !rect.height) return reset();
+    const [x, y] = magnetOffset(rect, point.clientX, point.clientY);
+    focused.style.setProperty("--pull-x", x.toFixed(1) + "px");
+    focused.style.setProperty("--pull-y", y.toFixed(1) + "px");
+    focused.dataset.magnet = "";
+  }
+  function move(e) {
+    if (
+      e.pointerType === "touch" ||
+      !e.isPrimary ||
+      e.buttons ||
+      preference.matches
+    )
+      return;
+    const el = target(e);
+    if (el !== focused) reset();
+    if (!(el instanceof HTMLElement)) return;
+    focused = el;
+    point = e;
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  function leave(e) {
+    if (focused && !focused.contains(e.relatedTarget)) reset();
+  }
+  function down(e) {
+    if (e.pointerType === "touch") reset();
+    onControlDown(e);
+  }
+  const events = new AbortController();
+  const options = { capture: true, passive: true, signal: events.signal };
+  root.addEventListener("pointermove", move, options);
+  root.addEventListener("pointerout", leave, options);
+  root.addEventListener("pointercancel", reset, options);
+  root.addEventListener("pointerdown", down, options);
+  root.addEventListener("click", onControlClick, options);
+  window.addEventListener("blur", reset, options);
+  preference.addEventListener("change", reset, options);
+  return () => {
+    reset();
+    events.abort();
+  };
+}
+
 const landing = "cubic-bezier(.16,1,.3,1)";
 const running = new WeakMap();
 const presses = new WeakMap();
@@ -31,16 +148,16 @@ export function dismissDialog(dialog, close) {
 }
 
 export function onControlDown(event) {
-  const el = event.target.closest("button, [role=button], summary, a[href]");
-  if (el && event.isPrimary) {
-    running.get(el)?.cancel();
-    presses.set(el, event.timeStamp);
-  }
+  const el = target(event);
+  if (!el || !event.isPrimary || event.button > 0 || reducedMotion()) return;
+  running.get(el)?.cancel();
+  presses.set(el, event.timeStamp);
+  impact(el, event);
 }
-function play(el, frames, duration) {
+function play(el, frames, duration, easing = landing) {
   if (!el?.animate) return;
   running.get(el)?.cancel();
-  const animation = el.animate(frames, { duration, easing: landing });
+  const animation = el.animate(frames, { duration, easing });
   running.set(el, animation);
   animation.onfinish = () => {
     if (running.get(el) === animation) running.delete(el);
@@ -48,10 +165,8 @@ function play(el, frames, duration) {
 }
 
 export function onControlClick(event) {
-  const control = event.target.closest(
-    "button, [role=button], summary, a[href]",
-  );
-  if (!control || control.disabled || reducedMotion()) return;
+  const control = target(event);
+  if (!control || reducedMotion()) return;
   if (control.matches(".node,.nationalStop")) {
     play(control.querySelector("circle"), [{ scale: 1.35 }, { scale: 1 }], 250);
     return;
@@ -61,22 +176,21 @@ export function onControlClick(event) {
     !control.matches("summary, a[href], [role=button]")
   )
     return;
-  const item = control.matches(
-    "summary,.card,.boardRow,.fields button:not(.swap),.panel>button,.options button,.railTiles button,.profileItem,.primary,.saved button:first-child",
+  // Long rows and bento tiles have a smaller travel to keep text legible.
+  const tile = control.matches(
+    "summary,.card,.boardRow,.fields button:not(.swap),.panel>button,.options button,.railTiles button,.fleetOptions button,.profileItem,.saved button:first-child",
   );
-  const pressed = item
-    ? 0.985
-    : control.matches(".square,.swap,.orbit button")
-      ? 0.92
-      : 0.96;
-  const frames = [{ scale: pressed }, { scale: 1 }];
-  // No :active frame is painted for keyboard and very short taps.
-  if (event.detail === 0) frames.unshift({ scale: 1 });
+  const frames = [
+    { scale: tile ? 0.985 : 0.92, offset: 0, easing: spring },
+    { scale: tile ? 1.012 : 1.05, offset: 0.55, easing: spring },
+    { scale: 1 },
+  ];
   const started = presses.get(control);
   presses.delete(control);
-  // A held press already has a CSS release. Only supplement fast taps.
-  if (!event.detail || started === undefined || event.timeStamp - started < 75)
-    play(control, frames, item ? 200 : 230);
+  // CSS handles a sustained press and its release. A fast tap needs its
+  // own first frame even if the pointer was already up at paint time.
+  if (!event.detail || started === undefined || event.timeStamp - started < 100)
+    play(control, frames, 450, "linear");
   const icon = control.querySelector("svg:not(.stock)");
   if (control.matches(".swap")) {
     play(icon, [{ rotate: "-180deg" }, { rotate: "0deg" }], 360);

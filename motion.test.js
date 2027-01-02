@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onControlClick, onControlDown, dismissDialog } from "./motion.js";
+import {
+  onControlClick,
+  onControlDown,
+  dismissDialog,
+  magnetOffset,
+} from "./motion.js";
 import {
   home,
   camera,
@@ -118,6 +123,9 @@ test("motion works for new buttons, cancels on repeat and respects reduced motio
   onControlClick(event);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].frames.at(-1).scale, 1);
+  assert.equal(calls[0].options.duration, 450);
+  assert.equal(calls[0].frames[1].offset, 0.55);
+  assert(calls[0].frames[1].scale > 1);
   onControlClick(event);
   assert.ok(calls[0].cancelled && calls[1].cancelled);
   reduced = true;
@@ -205,4 +213,15 @@ test("repeated dismissal never double closes a dialog or closes a replacement", 
   dismissDialog(dialog, close);
   assert.equal(count, 2);
   assert.equal(animations.length, 2);
+});
+
+test("FiqStudio magnetic travel stays within 6px for controls and 3px for bento cards", () => {
+  const rect = { left: 20, top: 100, width: 100, height: 40 };
+  assert.deepEqual(magnetOffset(rect, 70, 120), [0, -1.5]);
+  close(magnetOffset(rect, 20, 100)[0], -6);
+  close(magnetOffset(rect, 120, 140)[1], 2.7);
+  const large = { ...rect, width: 260 };
+  assert.deepEqual(magnetOffset(large, 150, 120), [0, -2]);
+  close(magnetOffset(large, 280, 100)[0], 3);
+  close(magnetOffset(large, 999, 900)[0], 3);
 });

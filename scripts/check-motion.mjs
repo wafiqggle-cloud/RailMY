@@ -37,6 +37,38 @@ try {
         true,
       );
   });
+  const tiles = page.locator(".railTiles > button");
+  const choreography = await tiles.evaluateAll((items) =>
+    items.map((n) => [
+      getComputedStyle(n).animationName,
+      getComputedStyle(n).animationDelay,
+    ]),
+  );
+  assert.deepEqual(
+    choreography.map(([name, delay]) => [
+      name,
+      Math.round(parseFloat(delay) * 1000),
+    ]),
+    [110, 165, 220, 275].map((ms) => ["tile-arrive", ms]),
+  );
+  const swap = button("Swap stations");
+  await swap.hover({ position: { x: 34, y: 16 } });
+  await page.waitForFunction(() =>
+    document.querySelector(".swap[data-magnet]"),
+  );
+  assert(
+    await swap.evaluate(
+      (n) => parseFloat(n.style.getPropertyValue("--pull-x")) > 0,
+    ),
+  );
+  await page.mouse.down();
+  await swap.locator(".tapWave").waitFor({ state: "attached" });
+  await page.mouse.up();
+  await page.mouse.move(1, 1);
+  await page.waitForFunction(
+    () => !document.querySelector(".swap[data-magnet]"),
+  );
+  await swap.locator(".tapWave").waitFor({ state: "detached" });
   const select = page.locator(".boardTitle select");
   if (
     await select.evaluate(
@@ -126,6 +158,9 @@ try {
   const names = new Set(effects.map(([key]) => key));
   console.log("Transitions:", [...names]);
   for (const name of [
+    "impact",
+    "touch-light",
+    "tile-arrive",
     "grid-template-rows",
     "reveal",
     "sheet-in",
@@ -140,6 +175,22 @@ try {
   await page.keyboard.press("Escape");
   await closed("dialog.dialog");
   assert.deepEqual(await page.evaluate(() => window.effects), []);
+  const touch = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "no-preference",
+  });
+  touch.on("pageerror", (e) => errors.push(e.message));
+  touch.setDefaultTimeout(6000);
+  await touch.goto(page.url());
+  await touch.locator(".swap").tap();
+  assert.equal(await touch.locator("[data-magnet]").count(), 0);
+  await touch.locator(".swap .tapWave").waitFor({ state: "attached" });
+  await touch.locator(".swap .tapWave").waitFor({ state: "detached" });
+  await touch.emulateMedia({ reducedMotion: "reduce" });
+  await touch.locator(".swap").tap();
+  assert.equal(await touch.locator(".tapWave").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     "Menus, rapid reversals, keyboard controls, mobile sheets and reduced motion passed",
