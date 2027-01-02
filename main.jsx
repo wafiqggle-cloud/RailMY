@@ -1,3 +1,10 @@
+import {
+  departureWindow,
+  leaveBy,
+  journeyTime,
+  malaysiaClock,
+  transferAdvice,
+} from "./journeyTime.js";
 import { lineBadge } from "./lineBadge.js";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -33,7 +40,6 @@ import {
   nearby,
   booking,
   today,
-  now,
   links,
 } from "./engine";
 import { kl } from "./locations";
@@ -57,16 +63,82 @@ const boardStations = Object.keys(S)
       !S[n].future,
   )
   .sort();
-function LocalClock() {
-  const [clock, tick] = useState(now);
+function useMalaysiaMinute() {
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
-    const timer = setInterval(() => tick(now()), 10000);
-    return () => clearInterval(timer);
+    let timer;
+    const update = () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      setMinute(Math.floor(Date.now() / 60000));
+      timer = setTimeout(update, 60000 - (Date.now() % 60000));
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
+  return minute;
+}
+
+function TimingAdvice({ journey, date, minute, refresh, results, choose }) {
+  const advice = transferAdvice(journey, results);
+  const by = leaveBy(journey);
+  const remaining = Date.parse(date + "T00:00:00+08:00") / 60000 + by - minute;
+  const first = journey.path[0];
+  const station = first && !journey.access.mode && !first.walk;
   return (
-    <time className="localClock">
-      {clock} <span>MYT</span>
-    </time>
+    <div className="timingAdvice">
+      <Clock3 aria-hidden="true" />
+      {remaining < 0 ? (
+        <div>
+          Suggested start time has passed.
+          <button className="minor" onClick={refresh}>
+            Find the next journey
+          </button>
+        </div>
+      ) : (
+        <div>
+          <strong>
+            {station ? "Be at " + first.from + " by " : "Leave by "}
+            {journeyTime(by, date)}
+          </strong>
+          <small>
+            {remaining === 0
+              ? "Now"
+              : remaining >= 1440
+                ? "MYT"
+                : "In " + duration(remaining)}
+            {first && (
+              <>
+                {" "}
+                · {first.estimate ? "Est. departure" : "Departure"}{" "}
+                {journeyTime(first.dep, date)}
+              </>
+            )}
+          </small>
+          {advice && (
+            <>
+              <small>
+                {duration(advice.transfer.wait)} at {advice.transfer.from} for
+                waiting and boarding.
+              </small>
+              {advice.alternative && (
+                <button
+                  className="minor"
+                  onClick={() => choose(advice.alternative)}
+                >
+                  Shorter wait · arrive{" "}
+                  {journeyTime(advice.alternative.end, date)}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 function Departures({ date, time, station, change, hidden }) {
@@ -403,7 +475,12 @@ function Card({ j, active, choose, from, to, date, seat }) {
                     is an estimate.
                   </p>
                 )}
-              {(i > 0 || p.walk > 0) && (
+              {!i && p.walk > 0 && (
+                <p>
+                  Walk {p.walk} min to {p.from}.
+                </p>
+              )}
+              {i > 0 && (
                 <p>
                   {p.type} · {p.walk} min walk to {p.from} · {p.wait} min for
                   boarding and waiting ({p.buffer} min minimum)
@@ -465,6 +542,8 @@ function stored(key, fallback) {
   }
 }
 function App() {
+  const minute = useMalaysiaMinute();
+  const clock = malaysiaClock(minute * 60000);
   const companion = useCompanion();
   const [temporary, setTemporary] = useState(false);
   const pane = useRef();
@@ -481,8 +560,9 @@ function App() {
     [focus, setFocus] = useState(""),
     [modal, open] = useState(null),
     [ends, setEnds] = useState(["", ""]),
-    [date, setDate] = useState(today),
-    [time, setTime] = useState(now),
+    [customDate, setDate] = useState(""),
+    [customTime, setTime] = useState(""),
+    [searched, setSearched] = useState(null),
     [error, warn] = useState(""),
     [results, show] = useState(null),
     [journey, select] = useState(null),
@@ -494,6 +574,15 @@ function App() {
       pane.current.parentElement.scrollTop = 0;
     }
   }, [results, tab]);
+  // Pin the service date while results are open, including across midnight.
+  const { date, time } = results
+    ? searched
+    : {
+        date: customDate || clock.date,
+        time:
+          customTime ||
+          (customDate && customDate > clock.date ? "00:00" : clock.time),
+      };
   const [from, to] = ends;
   const close = () => {
     if (journey && modal === "station") setFocus("");
@@ -523,21 +612,36 @@ function App() {
       if (mode < 2) setMode(kl[n] ? 1 : 0);
     }
   }
-  function search(pair = ends) {
+  function search(pair = ends, resetTime = false) {
     clear();
     if (!pair[0] || !pair[1]) {
       open(pair[0] ? 1 : 0);
       return;
     }
     if (pair[0] === pair[1]) return warn("Choose two different stops.");
-    if (!date || !time || date < today())
-      return warn("Choose a valid departure date and time.");
+    const requested = resetTime
+      ? departureWindow()
+      : departureWindow(customDate, customTime);
+    if (resetTime || requested.adjusted) {
+      setDate("");
+      setTime("");
+    }
+    setSearched(requested);
     nav(0);
     setEnds(pair);
-    order(filters[0]);
+    const preference = "Earliest arrival";
+    order(preference);
     const kind = pair === ends ? ecrl : "Any";
     if (pair !== ends) setEcrl("Any");
-    const list = plan(...pair, date, time, hidden, seat, kind);
+    const list = plan(
+      ...pair,
+      requested.date,
+      requested.time,
+      hidden,
+      seat,
+      kind,
+      preference,
+    );
     show(list);
     select(list[0]);
     if (mode < 2 && list.length) setMode(3);
@@ -599,7 +703,9 @@ function App() {
             );
           })}
         </nav>
-        <LocalClock />
+        <time className="localClock">
+          {clock.time} <span>MYT</span>
+        </time>
         <AppTools Dialog={Dialog} />
         <button
           className="appTools railAccount"
@@ -637,7 +743,7 @@ function App() {
                   ) : (
                     saved.map((k) => (
                       <div key={k} className="between saved">
-                        <button onClick={() => search(k.split("|"))}>
+                        <button onClick={() => search(k.split("|"), true)}>
                           {k.split("|").join(" → ")}
                         </button>
                         <button
@@ -673,6 +779,7 @@ function App() {
                   </h2>
                   <p>
                     {date} · From {time} MYT
+                    {searched.adjusted && " · Past time updated to now"}
                   </p>
                   {hidden.length > 0 && <p>Your search skips hidden lines.</p>}
                   {results.length ? (
@@ -699,6 +806,14 @@ function App() {
                           price.
                         </p>
                       )}
+                      <TimingAdvice
+                        journey={journey}
+                        date={date}
+                        minute={minute}
+                        results={results}
+                        choose={select}
+                        refresh={() => search(ends, true)}
+                      />
                       <Card
                         key={results.indexOf(journey)}
                         j={journey}
@@ -800,21 +915,46 @@ function App() {
                                   "en-GB",
                                   { day: "numeric", month: "short" },
                                 )
-                            : time || "Time"}
+                            : customTime || "Auto"}
                         </span>
                         <ChevronDown size={15} />
                         <input
                           aria-label={d ? "Travel date" : "Departure time"}
                           type={d ? "date" : "time"}
                           value={d ? date : time}
-                          min={d ? today() : undefined}
+                          min={d ? clock.date : undefined}
                           onClick={(e) => e.target.showPicker?.()}
-                          onChange={(e) =>
-                            (d ? setDate : setTime)(e.target.value)
-                          }
+                          onChange={(e) => {
+                            if (d) setDate(e.target.value);
+                            else {
+                              setTime(e.target.value);
+                              if (e.target.value && !customDate)
+                                setDate(clock.date);
+                            }
+                          }}
                         />
                       </label>
                     ))}
+                  </div>
+                  <div className="autoTime">
+                    <span>
+                      {customTime
+                        ? "Leave after " + customTime + " MYT"
+                        : date > clock.date
+                          ? "Earliest arrival on this date"
+                          : "Earliest arrival from now"}
+                    </span>
+                    {(customTime || customDate) && (
+                      <button
+                        className="minor"
+                        onClick={() => {
+                          setTime("");
+                          setDate("");
+                        }}
+                      >
+                        Reset to now
+                      </button>
+                    )}
                   </div>
                   {ends.some((n) => S[n]?.lines.includes("EC")) && (
                     <div className="serviceChoice">
@@ -898,14 +1038,21 @@ function App() {
         Dialog={Dialog}
         assign={assign}
         planCommute={(pair, departure, preference) => {
-          const day = today();
-          const list = plan(...pair, day, departure, [], "Any", "Any").sort(
-            (a, b) => compare(a, b, preference),
+          const requested = departureWindow(today(), departure);
+          const list = plan(
+            ...pair,
+            requested.date,
+            requested.time,
+            [],
+            "Any",
+            "Any",
+            preference,
           );
+          setSearched(requested);
           nav(0);
           setEnds(pair);
-          setDate(day);
-          setTime(departure);
+          setDate(requested.adjusted ? "" : requested.date);
+          setTime(requested.adjusted ? "" : requested.time);
           setSeat("Any");
           setEcrl("Any");
           setHidden([]);

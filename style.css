@@ -1371,3 +1371,42 @@ header :focus-visible {
     gap: 6px;
   }
 }
+
+.autoTime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -10px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.autoTime button {
+  min-height: 34px;
+  white-space: nowrap;
+}
+.timingAdvice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--card);
+  padding: 12px;
+  margin: 12px 0;
+  line-height: 1.4;
+}
+.timingAdvice > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.timingAdvice small {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.timingAdvice button {
+  min-height: 36px;
+}

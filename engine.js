@@ -198,8 +198,81 @@ export function compare(x, y, f) {
       j.end,
       -j.start,
     ][filters.indexOf(f)];
-  return score(x) - score(y) || x.end - y.end || x.transfers - y.transfers;
+  return (
+    score(x) - score(y) ||
+    x.end - y.end ||
+    x.transfers - y.transfers ||
+    x.walk - y.walk ||
+    y.start - x.start
+  );
 }
+// Work backwards from a fixed departure to avoid leaving hours too early on
+// a frequent feeder. Keep one extra headway before the fixed connection.
+// Only use active service bands and the exact same sequence of stops.
+function fitFeeders(journey, board, begin) {
+  const fixed = journey.path.findIndex((p) => !p.headway);
+  if (fixed <= 0) return journey;
+  const path = journey.path.map((p) => ({ ...p }));
+  for (let k = fixed - 1; k >= 0; k--) {
+    const leg = path[k],
+      next = path[k + 1];
+    const deadline = next.dep - next.walk - next.buffer;
+    let best = null;
+    for (const { t, i, day, d } of board[leg.from] || []) {
+      if (
+        t.l !== leg.l ||
+        !t.freq?.length ||
+        !leg.stops.every((n, j) => t.calls[i + j]?.[0] === n)
+      )
+        continue;
+      const travel = t.calls[i + leg.stops.length - 1][1] - d;
+      const offset = day * 1440 + d - t.calls[0][2];
+      for (const [a, b, interval] of t.freq) {
+        // Staying inside the band matters around last service and midnight.
+        const headway = Math.ceil(interval);
+        const latest = deadline - travel - (k === fixed - 1 ? headway : 0);
+        const ready = Math.min(
+          Math.floor(latest - interval / 2),
+          Math.ceil(offset + b - interval / 2) - 1,
+        );
+        const earliestReady =
+          (k ? path[k - 1].arr : begin + journey.access.m) +
+          leg.walk +
+          leg.buffer;
+        if (
+          ready < offset + a ||
+          ready < earliestReady ||
+          ready < leg.dep - Math.ceil(leg.headway / 2)
+        )
+          continue;
+        const dep = Math.ceil(ready + interval / 2),
+          arr = Math.ceil(ready + interval / 2 + travel);
+        if (
+          (!k && dep > begin + 1440) ||
+          dep <= leg.dep ||
+          arr > deadline ||
+          (best && best.ready >= ready)
+        )
+          continue;
+        best = { ready, dep, arr, headway };
+      }
+    }
+    if (!best) break;
+    leg.dep = best.dep;
+    leg.arr = best.arr;
+    leg.headway = best.headway;
+    next.wait = next.dep - leg.arr - next.walk;
+  }
+  const first = path[0];
+  if (first.dep === journey.path[0].dep) return journey;
+  first.wait = first.dep - begin - journey.access.m - first.walk;
+  return {
+    ...journey,
+    path,
+    start: journey.start + first.dep - journey.path[0].dep,
+  };
+}
+
 // Round-based search. Each round adds one train. A transfer may use one documented footpath.
 export function plan(
   from,
@@ -209,6 +282,7 @@ export function plan(
   hidden = [],
   seat = "Any",
   ecrl = "Any",
+  preference = "Recommended",
 ) {
   const origin = nearby(from),
     dest = nearby(to),
@@ -259,7 +333,8 @@ export function plan(
           if (prev === l && (id === path.at(-1).id || !id)) continue;
           const c = connection(prev, l, stop, walk);
           const ready = at + c.walk + c.buffer;
-          let shift = day * 1440;
+          let shift = day * 1440,
+            headway = 0;
           if (t.freq?.length) {
             let offset = d - calls[0][2],
               start = ready - shift - offset;
@@ -267,13 +342,16 @@ export function plan(
               ([a, b, f]) => Math.max(start, a) + f / 2 < b,
             );
             if (!band) continue;
+            headway = Math.ceil(band[2]);
             shift += Math.max(start, band[0]) + band[2] / 2 - calls[0][2];
           }
           const dep = Math.ceil(d + shift);
           if (
             dep < ready ||
             dep > begin + (round ? 2700 : 1440) ||
-            dep - at > (round ? 600 : 1440)
+            // A frequent feeder can move closer to a later fixed departure.
+            (dep - at > (round ? 600 : 1440) &&
+              !(round && !headway && path.every((p) => p.headway)))
           )
             continue;
           for (let j = i + 1; j < calls.length; j++) {
@@ -295,7 +373,9 @@ export function plan(
               prev === l
             )
               continue;
-            const key = end + "|" + l,
+            // Keep the next service day's first trains as an alternative to
+            // waiting overnight at an interchange after today's last train.
+            const key = end + "|" + l + (!round && day === 1 ? "|next" : ""),
               walking = state.walk + c.walk;
             const best = next.get(key);
             if (
@@ -314,6 +394,7 @@ export function plan(
               kind: t.kind,
               ...c,
               wait: dep - at - c.walk,
+              headway,
               stops: calls.slice(i, j + 1).map((x) => x[0]),
               estimate:
                 !!t.freq?.length ||
@@ -377,13 +458,16 @@ export function plan(
               .some((n) => j.path[i - 1].stops.slice(0, -1).includes(n)),
         ),
     )
+    .map((j) => fitFeeders(j, board, begin))
+    .filter((j) => j.path.slice(1).every((p) => p.wait + p.walk <= 600))
     .sort((a, b) => compare(a, b, filters[0]));
-  return ordered.filter((j) => {
+  const earliest = ordered.reduce((min, j) => Math.min(min, j.end), Infinity);
+  const options = ordered.filter((j) => {
     const key =
       j.path.map((p) => p.l + p.id + p.from + p.to).join("|") + j.finish.n;
     if (
       keys.has(key) ||
-      j.transfers > ordered[0].transfers + 1 ||
+      (j.transfers > ordered[0].transfers + 1 && j.end > earliest) ||
       (j.transfers > 0 &&
         ordered.some(
           (k) =>
@@ -398,6 +482,7 @@ export function plan(
     keys.add(key);
     return true;
   });
+  return options.sort((a, b) => compare(a, b, preference));
 }
 
 export function upcoming(n, date, time) {
